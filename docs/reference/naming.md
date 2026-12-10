@@ -15,20 +15,22 @@ pipeline. The first letter of the key starts every stage id.
 
 ## Pipelines
 
-| step | key | stage ids | entry point | scripts | per-session output |
-|---|---|---|---|---|---|
-| 0 | `dwi` | `d01`–`d05` | `bin/nm_0_dwi.sh` | `src/dwi/` | `dwi/`, `qc/dwi/`, `logs/dwi/` |
-| 1 | `anat` | `a01`–`a06` | `bin/nm_1_anat.sh` | `src/anat/` | `anat/`, `qc/anat/`, `logs/anat/` |
-| 2 | `matrices` | `m01`–`m03` | `bin/nm_2_matrices.sh` | `src/matrices/` | none (whole cohort) |
-| 3 | `combat` | `c01` | `bin/nm_3_combat.sh` | `src/combat/` | none (whole cohort) |
-| 4 | `normative` | `n01`, `n02` | `bin/nm_4_normative.sh` | `src/normative/` | `maps_deviations/` |
+| step | key | stage ids | subcommand | entry point | scripts | per-session output |
+|---|---|---|---|---|---|---|
+| 0 | `dwi` | `d01`–`d05` | `dwi` | `bin/nm_0_dwi.sh` | `src/dwi/` | `dwi/`, `qc/dwi/`, `logs/dwi/` |
+| 1 | `anat` | `a01`–`a06` | `anat` | `bin/nm_1_anat.sh` | `src/anat/` | `anat/`, `qc/anat/`, `logs/anat/` |
+| 2 | `matrices` | `m01`–`m03` | `build-matrices` | `bin/nm_2_matrices.sh` | `src/matrices/` | none (whole cohort) |
+| 3 | `combat` | `c01` | `combat` | `bin/nm_3_combat.sh` | `src/combat/` | none (whole cohort) |
+| 4 | `normative` | `n01`, `n02` | `normative` | `bin/nm_4_normative.sh` | `src/normative/` | `maps_deviations/` |
 
 Steps 3 and 4 write their QC to `qc/<key>/` under their own output
 folder: `<step-2 output>/qc/combat/` (next to step 2's own `qc/` report)
 and `nm_results/qc/normative/`.
 
-Helper entry points have no step number: `nm_preflight.sh`,
-`nm_list_inputs.sh` and `nm_prep_intermediate_template.sh`.
+The subcommand is the container's name for the entry point
+(`voxnorm <subcommand>`). Helper entry points have no step number:
+`nm_preflight.sh` (`preflight`), `nm_list_inputs.sh` (`list-inputs`) and
+`nm_prep_intermediate_template.sh` (`prep-intermediate-template`).
 `nm_config.sh` and `nm_dependencies.sh` are sourced, not run.
 
 Shared shell and Python libraries are in `src/lib/`.

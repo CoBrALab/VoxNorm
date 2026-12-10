@@ -1,11 +1,13 @@
-# nm_preflight.sh
+# voxnorm preflight
+
+The `preflight` subcommand of `VoxNorm.sif`. It runs `bin/nm_preflight.sh`.
 
 Check that every tool and data file the requested stages need is present,
 and report every problem at once with a next step keyed to the detected
 environment.
 
 ```text
-bin/nm_preflight.sh [--stages a01,a02,d03 | --all] [--versions] [--tsv] [--quiet]
+voxnorm preflight [--stages a01,a02,d03 | --all] [--versions] [--tsv] [--quiet]
 ```
 
 ```{program} nm_preflight.sh
@@ -54,7 +56,8 @@ Not applicable: a stateless check.
 
 ## Behaviour
 
-Reads `bin/nm_dependencies.sh`, the single manifest that also
+Reads `bin/nm_dependencies.sh` (in the container,
+`/opt/VoxNorm/bin/nm_dependencies.sh`), the single manifest that also
 generates the dependency table, is asserted when the container is built, and
 feeds each subject's provenance record. Takes about 100 ms. Every entry point
 runs the same check internally, scoped to its own stages, so this command is
@@ -63,7 +66,7 @@ for checking a broader set up front.
 ## Examples
 
 ```bash
-bin/nm_preflight.sh --all --versions
-bin/nm_preflight.sh --stages a01,a02,a03,a04,a05,a06 --quiet && echo ready
-bin/nm_preflight.sh --tsv > tools.tsv
+voxnorm preflight --all --versions
+voxnorm preflight --stages a01,a02,a03,a04,a05,a06 --quiet && echo ready
+voxnorm preflight --tsv > tools.tsv
 ```

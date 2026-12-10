@@ -1,4 +1,6 @@
-# nm_4_normative.sh
+# voxnorm normative
+
+The `normative` subcommand of `VoxNorm.sif`. It runs `bin/nm_4_normative.sh`.
 
 Score a cohort against the UK Biobank normative models and write the z-scores
 out as per-subject volumes. The last step; optional. See the
@@ -10,7 +12,7 @@ saved models without fitting. A fitted result is saved, so it can be
 reapplied later without refitting.
 
 ```text
-bin/nm_4_normative.sh --demographics PATH --mode MODE [--marker NAME ...] [options]
+voxnorm normative --demographics PATH --mode MODE [--marker NAME ...] [options]
 ```
 
 ```{program} nm_4_normative.sh
@@ -293,7 +295,7 @@ the end of the log on a failure.
 Fit the extension, save it, and write volumes:
 
 ```bash
-bin/nm_4_normative.sh --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
   --mode extend --matrices .matrices \
   --results nm_results/ --marker MD --n-jobs 32
 ```
@@ -301,7 +303,7 @@ bin/nm_4_normative.sh --demographics .matrices/demographics_combat.tsv --combat 
 Re-score the same cohort against what that run fitted, without refitting:
 
 ```bash
-bin/nm_4_normative.sh --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
   --matrices .matrices \
   --results nm_results_reapplied/ \
   --mode apply --models nm_results/extended_models \
@@ -311,8 +313,8 @@ bin/nm_4_normative.sh --demographics .matrices/demographics_combat.tsv --combat 
 Score against the untouched UKB priors instead:
 
 ```bash
-bin/nm_4_normative.sh --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
   --matrices .matrices \
   --results nm_results_ukb/ \
-  --mode apply --models "$NM_NM_PRIORS_DIR" --marker MD --n-jobs 32
+  --mode apply --models /opt/nm_priors/models_v03.zarr --marker MD --n-jobs 32
 ```

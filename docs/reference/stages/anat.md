@@ -193,7 +193,7 @@ images; probabilities 0–1 (magma); log-Jacobians −1 to 1.
 :QC checks: none
 
 **Internal.** The registration worker behind
-[nm_prep_intermediate_template.sh](../cli/nm_prep_intermediate_template.md):
+[voxnorm prep-intermediate-template](../cli/nm_prep_intermediate_template.md):
 a Greedy affine + deformable registration of the template T1 to the UKB T1,
 T1 only, local NCC of radius 2x2x2, with the UKB mask as the fixed mask and
 the template mask (if given) as the moving mask. Not

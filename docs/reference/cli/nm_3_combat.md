@@ -1,11 +1,13 @@
-# nm_3_combat.sh
+# voxnorm combat
+
+The `combat` subcommand of `VoxNorm.sif`. It runs `bin/nm_3_combat.sh`.
 
 Harmonize the microstructure matrices onto the UK Biobank scale with the
 ComBat prior, writing harmonized copies. Optional; run after step 2. See the
 [user guide](../../howto/harmonize-combat.md).
 
 ```text
-bin/nm_3_combat.sh --demographics PATH [--mode fit|apply] [--marker NAME ...] [options]
+voxnorm combat --demographics PATH [--mode fit|apply] [--marker NAME ...] [options]
 ```
 
 ```{program} nm_3_combat.sh
@@ -192,13 +194,13 @@ The terminal shows only the step lines, plus the end of the log on a failure.
 Fit on a cohort and harmonize it:
 
 ```bash
-bin/nm_3_combat.sh --demographics demographics.tsv \
+voxnorm combat --demographics demographics.tsv \
   --matrices .matrices --marker FA --marker MD --jobs 2
 ```
 
 Harmonize new scans from the same batches with those models:
 
 ```bash
-bin/nm_3_combat.sh --mode apply --demographics new_demographics.tsv \
+voxnorm combat --mode apply --demographics new_demographics.tsv \
   --matrices new/.matrices --models .matrices/combat_models
 ```

@@ -6,15 +6,16 @@
 and diffusion-weighted images and turns them into voxel-wise deviation
 scores against normative models pretrained on the UK Biobank.
 
-The pipeline has five steps. Each is one command, run in order:
+The pipeline runs in an Apptainer container. It has five steps, and each is
+one subcommand of the container, run in order:
 
 | step | command | what it does |
 |---|---|---|
-| 0 (optional) | `bin/nm_0_dwi.sh` | raw DWI → DTI (FA, MD) and NODDI (ICVF, ISOVF, OD) maps |
-| 1 | `bin/nm_1_anat.sh` | T1/DTI/NODDI → maps in UK Biobank template space, one subject at a time |
-| 2 | `bin/nm_2_matrices.sh` | every subject's maps → subject × voxel matrices |
-| 3 (optional) | `bin/nm_3_combat.sh` | ComBat harmonization onto the UK Biobank scale |
-| 4 (optional) | `bin/nm_4_normative.sh` | extend the pretrained normative models with your controls and predict a z-score for every subject at every voxel |
+| 0 (optional) | `voxnorm dwi` | raw DWI → DTI (FA, MD) and NODDI (ICVF, ISOVF, OD) maps |
+| 1 | `voxnorm anat` | T1/DTI/NODDI → maps in UK Biobank template space, one subject at a time |
+| 2 | `voxnorm build-matrices` | every subject's maps → subject × voxel matrices |
+| 3 (optional) | `voxnorm combat` | ComBat harmonization onto the UK Biobank scale |
+| 4 (optional) | `voxnorm normative` | extend the pretrained normative models with your controls and predict a z-score for every subject at every voxel |
 
 Steps 0 and 1 process **one subject and timepoint per invocation** and are
 resumable. Point them at a [BIDS dataset](howto/bids.md) with `--bids` and

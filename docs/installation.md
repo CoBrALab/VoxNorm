@@ -2,8 +2,9 @@
 
 VoxNorm is a set of bash and Python scripts that use established
 neuroimaging tools (ANTs, FSL, SynthStrip, SynthSeg, Greedy, PCNtoolkit).
-Getting those tools in place is most of the installation. There are two
-routes: an Apptainer container, or a native install.
+The Apptainer container holds all of these tools, and the rest of this
+documentation uses it. A native install, with the tools on your host, is
+also possible, and is needed only for the SynB0-DISCO route of step 0.
 
 ```bash
 git clone https://github.com/CoBrALab/VoxNorm.git
@@ -55,38 +56,118 @@ Each layer tests itself at build time: every tool in the dependency manifest
 must run, and every Python package must import. A build that fails a test
 does not produce an image.
 
-### Run a step
-
-Run any entry point through the image's subcommand dispatcher. Bind your data
-folder, and the priors image for steps 3 and 4:
-
-```bash
-apptainer run --cleanenv -B /data:/data container/VoxNorm.sif anat \
-    --id S01 --timepoint tp1 --out /data/out \
-    --t1 /data/S01/t1.nii.gz --fa /data/S01/dti_FA.nii.gz
-
-apptainer run --cleanenv -B /data:/data \
-    -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    container/VoxNorm.sif normative --mode extend ...
-
-apptainer run --cleanenv container/VoxNorm.sif preflight --all --versions
-apptainer run --cleanenv container/VoxNorm.sif help
-```
-
-Always pass `--cleanenv`. Apptainer forwards your shell environment into the
-container by default, and a host `PYTHONPATH` can shadow the image's Python.
-
-The SynB0-DISCO route of step 0 (subjects with no reverse phase-encoded DWI)
-is not in the container. It needs its own ~11 GB image and a per-user
-FreeSurfer license, and one container cannot run another without privileges.
-Run step 0 on the host for those subjects, or supply a reverse-encoded scan,
-which uses the containerized `topup` route.
-
 SynthStrip and SynthSeg run from the same scripts, models and package versions
 as their images. Host and container output is not bit-identical (see
 [Environments, venvs and versions](explanation/environment-and-venvs.md)).
 
+### Define the `voxnorm` command
+
+Each step is a subcommand of `VoxNorm.sif`. Define a shell function that
+runs the image, in `~/.bashrc` or in your job scripts. Replace
+`/path/to/VoxNorm` with the folder of your clone:
+
+```bash
+voxnorm() {
+  apptainer run --cleanenv -B "$PWD" \
+    -B /path/to/VoxNorm/container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
+    /path/to/VoxNorm/container/VoxNorm.sif "$@"
+}
+```
+
+If you do not have the priors image, remove the second `-B` line. Steps 0 to
+2, and step 4 with `--mode fit`, run without it.
+
+Scripts and scheduler jobs do not read `~/.bashrc`. Define the function in
+the job script itself. Before you give `voxnorm` commands to GNU parallel,
+run `export -f voxnorm`.
+
+The rest of this documentation writes every command as
+`voxnorm <subcommand>`. To list the subcommands:
+
+```bash
+voxnorm help
+```
+
+| subcommand | step | script |
+|---|---|---|
+| `dwi` | 0 | `bin/nm_0_dwi.sh` |
+| `anat` | 1 | `bin/nm_1_anat.sh` |
+| `build-matrices` | 2 | `bin/nm_2_matrices.sh` |
+| `combat` | 3 | `bin/nm_3_combat.sh` |
+| `normative` | 4 | `bin/nm_4_normative.sh` |
+| `list-inputs` | helper | `bin/nm_list_inputs.sh` |
+| `prep-intermediate-template` | helper | `bin/nm_prep_intermediate_template.sh` |
+| `preflight` | helper | `bin/nm_preflight.sh` |
+| `versions` | helper | prints `VERSIONS.md` |
+
+Always pass `--cleanenv`. Without it, Apptainer passes your shell's
+environment into the container, and a host `PYTHONPATH` can hide the image's
+Python.
+
+### Bind your data
+
+The container sees only the folders that are bound into it. The function
+binds the current folder, and Apptainer binds your home folder and `/tmp`.
+Run `voxnorm` from the folder that holds your data, and give paths inside it.
+
+To bind more folders, for example a dataset whose files are links to
+another disk, list them in Apptainer's `APPTAINER_BIND` variable:
+
+```bash
+export APPTAINER_BIND=/data/raw,/project/templates
+```
+
+Give every input and output folder on the command line. The default folders
+({envvar}`NM_DATA_DIR` and the folders under it) are inside the image, which
+is read-only.
+
+### Set a variable
+
+`--cleanenv` also removes the `NM_*` variables you export. To give a
+variable to the container, add the prefix `APPTAINERENV_`. Apptainer passes
+it in without the prefix:
+
+```bash
+export APPTAINERENV_NM_NTHREADS=8    # the container sees NM_NTHREADS=8
+voxnorm anat ...
+```
+
+[Configuration](reference/configuration.md) lists the variables.
+
+`TMPDIR` is removed too, so temporary files go to `/tmp`, which Apptainer
+binds from the host. To use another folder, bind it and set it:
+
+```bash
+export APPTAINER_BIND=/local/scratch APPTAINERENV_TMPDIR=/local/scratch
+```
+
+### Run a stage script or selftest
+
+The stage scripts and selftests are in the image under `/opt/VoxNorm/src/`.
+Run one with `apptainer exec`:
+
+```bash
+apptainer exec --cleanenv -B "$PWD" container/VoxNorm.sif \
+    /opt/VoxNorm/src/normative/n03_qc_figures.sh --marker FA ...
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n03_qc_figures_selftest.py
+```
+
+### Sessions on the SynB0-DISCO route
+
+The SynB0-DISCO route of step 0 (subjects with no reverse phase-encoded DWI)
+is not in the container. It needs its own ~11 GB image and a per-user
+FreeSurfer license, and one container cannot run another without privileges.
+Run step 0 on a [native install](#route-2-native-install) for those
+subjects, or supply a reverse-encoded scan, which uses the containerized
+`topup` route.
+
 ## Route 2: native install
+
+A native install runs the same scripts, from `bin/`, with the tools on your
+host. Each container subcommand runs one script; see the table in
+[Define the `voxnorm` command](#define-the-voxnorm-command). Use this route
+for sessions on the SynB0-DISCO route of step 0.
 
 ### Command-line tools
 
@@ -179,7 +260,7 @@ against the UK Biobank models.
 ## Check the install
 
 ```bash
-bin/nm_preflight.sh --all --versions
+voxnorm preflight --all --versions
 ```
 
 This resolves every tool and data file in the dependency manifest and reports
@@ -189,9 +270,11 @@ everything required is present.
 To check only what particular stages need:
 
 ```bash
-bin/nm_preflight.sh --stages a01,a02,a03,a04,a05,a06
-bin/nm_preflight.sh --stages d01,d02,d03,d04,d05
+voxnorm preflight --stages a01,a02,a03,a04,a05,a06
+voxnorm preflight --stages d01,d02,d03,d04,d05
 ```
+
+On a native install, run `bin/nm_preflight.sh` with the same options.
 
 Every entry point also runs its own stage-scoped preflight right after it
 sets up its environment, so a missing tool fails in the first second rather
