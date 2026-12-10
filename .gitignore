@@ -1,0 +1,56 @@
+inputs.tsv
+master_smoke_test.sh
+logs
+
+# --- Private notes and agent context (never tracked) ---
+# internal/ holds benchmarks, reasoning, history and site-specific tests;
+# CLAUDE.local.md points coding agents at it.
+internal/
+CLAUDE.local.md
+CLAUDE.md
+AGENTS.md
+.agents/
+.claude/
+
+# --- All data (never tracked) ---
+# Cohort inputs, per-subject results, matrices, priors, intermediate
+# templates, logs and scratch all live under data/ -- see
+# bin/nm_config.sh's NM_DATA_DIR.
+data/
+
+# --- Python virtualenvs (env/.venv_*) ---
+# Do not rely on uv writing a `.gitignore` inside each venv.
+.venv*/
+**/.venv*/
+# No trailing slash: env/.venv_* may be symlinks, which a dir pattern misses.
+env/.venv_*
+
+# --- Editor / personal config ---
+.vscode/
+
+# --- Scheduler / batch scratch the tools still create at the root ---
+.qbatch/
+slurm-*.out
+joblist*
+.cache/
+
+# --- Container images & non-redistributable assets ---
+# external/README_SYNB0.md IS tracked: it documents setup the user must do.
+*.sif
+*.simg
+external/freesurfer_license.txt
+
+# --- Python bytecode ---
+__pycache__/
+*.pyc
+
+# --- Documentation build output (Sphinx) ---
+docs/_build/
+
+# Tools extracted from their images by container/build.sh, and its outputs
+container/_synthseg/
+container/_synthstrip/
+container/_greedy/
+container/_nm_version
+container/*.sandbox/
+*.sqfs

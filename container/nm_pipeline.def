@@ -1,0 +1,139 @@
+# nm_pipeline.def — the thin layer: nm_pipeline's own code on top of the base
+# (nm_base.def), which holds every tool and both Python environments. Building
+# it is a copy: no network, about 10 minutes (apptainer repacks the whole
+# image), rebuilt on every code change.
+#
+# Build:  container/build.sh thin      (requires nm_base.sif alongside)
+
+Bootstrap: localimage
+From: nm_base.sif
+
+%labels
+    org.opencontainers.image.title       nm_pipeline
+    org.opencontainers.image.source      https://github.com/CoBrALab/nm_pipeline
+    org.opencontainers.image.licenses    see LICENSE
+
+%files
+    # bin/ and src/ keep the repository's layout under /opt/nm_pipeline:
+    # every entry point finds its root from its own path.
+    ../bin                         /opt/nm_pipeline/bin
+    ../src                         /opt/nm_pipeline/src
+    ../templates                   /opt/nm_pipeline/templates
+    ../VERSIONS.md                 /opt/nm_pipeline/VERSIONS.md
+    ../README.md                   /opt/nm_pipeline/README.md
+    # version, commit and dirty flag, written by build.sh (the image has no git)
+    _nm_version                    /opt/nm_pipeline/.nm_version
+    # The base's copy of the manifest predates this code; replace it.
+    ../bin/nm_dependencies.sh      /opt/nm_dependencies.sh
+
+    # Not copied: the ComBat priors and the normative models. They ship as a
+    # separate read-only image, nm_priors.sqfs (container/build.sh priors),
+    # mounted at /opt/nm_priors:
+    #   apptainer run -B nm_priors.sqfs:/opt/nm_priors:image-src=/,ro nm_pipeline.sif ...
+
+%post
+    set -eu
+    find /opt/nm_pipeline -name '__pycache__' -type d -prune -exec rm -rf {} +
+    chmod -R a+rX /opt/nm_pipeline
+    find /opt/nm_pipeline -name '*.sh' -exec chmod a+rx {} +
+
+%environment
+    export NM_ROOT=/opt/nm_pipeline
+    export NM_ENV_MODE=container
+    export NM_IN_CONTAINER=1
+    # One Python environment for every pipeline step.
+    export NM_DWI_VENV=/opt/venvs/pipeline
+    export NM_COMBAT_VENV=/opt/venvs/pipeline
+    export NM_NM_VENV=/opt/venvs/pipeline
+    # Priors from the mounted priors image, unless the caller sets their own.
+    : "${NM_COMBAT_PRIORS_DIR:=/opt/nm_priors/combat_priors}"
+    : "${NM_NM_PRIORS_DIR:=/opt/nm_priors/models_v03.zarr}"
+    export NM_COMBAT_PRIORS_DIR NM_NM_PRIORS_DIR
+    # The image is read-only: caches go to the temporary folder.
+    : "${NM_CACHE_DIR:=${TMPDIR:-/tmp}/nm_cache}"
+    export NM_CACHE_DIR
+    # Apptainer passes the host's environment through unless the caller adds
+    # --cleanenv. A host PYTHONPATH or PERL5LIB would shadow the image's own.
+    unset PERL5LIB PYTHONPATH
+    # The home folder is mounted by default. FSL's Python scripts run without
+    # -I, so without this they import packages from ~/.local/lib/python3.X.
+    export PYTHONNOUSERSITE=1
+
+%test
+    # The image CANNOT be built incomplete: this runs nm_pipeline's own preflight
+    # over the whole manifest, so a missing tool or template fails the build
+    # rather than the user's run.
+    exec /bin/bash -c '
+    set -e
+    export NM_ROOT=/opt/nm_pipeline NM_ENV_MODE=container
+    unset PERL5LIB PYTHONPATH
+    /opt/nm_pipeline/bin/nm_preflight.sh --all
+    /opt/venvs/pipeline/bin/python -I -c "import pcntoolkit, nibabel; print(\"pcntoolkit\", pcntoolkit.__version__)"
+    # A broken numpy in a user site folder must not reach FSL'"'"'s Python.
+    fake=$(mktemp -d); mkdir -p "${fake}/.local/lib/python3.11/site-packages/numpy"
+    echo "raise ImportError(\"user site used\")" > "${fake}/.local/lib/python3.11/site-packages/numpy/__init__.py"
+    HOME="${fake}" /opt/fsl/bin/python -c "import numpy" \
+      || { echo "FATAL: FSL Python imports packages from the user site folder"; exit 1; }
+    rm -rf "${fake}"
+    '
+
+%runscript
+    #!/bin/bash
+    # Subcommand dispatcher. `apptainer run --cleanenv nm_pipeline.sif <subcommand> [args]`
+    set -uo pipefail
+    export NM_ROOT=/opt/nm_pipeline
+    export NM_ENV_MODE=container PYTHONNOUSERSITE=1
+    unset PERL5LIB PYTHONPATH
+    cmd="${1:-help}"; shift || true
+    case "${cmd}" in
+        dwi)            exec /opt/nm_pipeline/bin/nm_0_dwi.sh "$@" ;;
+        anat)           exec /opt/nm_pipeline/bin/nm_1_anat.sh "$@" ;;
+        build-matrices) exec /opt/nm_pipeline/bin/nm_2_matrices.sh "$@" ;;
+        combat)         exec /opt/nm_pipeline/bin/nm_3_combat.sh "$@" ;;
+        normative)      exec /opt/nm_pipeline/bin/nm_4_normative.sh "$@" ;;
+        list-inputs)    exec /opt/nm_pipeline/bin/nm_list_inputs.sh "$@" ;;
+        prep-intermediate-template) exec /opt/nm_pipeline/bin/nm_prep_intermediate_template.sh "$@" ;;
+        preflight)      exec /opt/nm_pipeline/bin/nm_preflight.sh "$@" ;;
+        versions)       exec cat /opt/nm_pipeline/VERSIONS.md ;;
+        help|-h|--help)
+            cat <<'USAGE'
+nm_pipeline container
+
+  apptainer run --cleanenv nm_pipeline.sif <subcommand> [args...]
+
+--cleanenv keeps your shell's environment (e.g. a host module system's
+PYTHONPATH) from leaking into the container and shadowing its
+own bundled tools. Always pass it.
+
+Subcommands:
+  dwi                         step 0: DWI reconstruction (topup route; SynB0 is host-only)
+  anat                        step 1: one subject+timepoint, T1 (+ FA) -> UKB-space maps
+  build-matrices              step 2: manifest + tissue/microstructure matrices
+  combat                      step 3 (optional): UKB ComBat harmonization
+  normative                   step 4 (optional): normative-model transfer and z-scores
+  list-inputs                 list the raw inputs found for a cohort
+  prep-intermediate-template  one-time intermediate template -> UKB registration
+  preflight                   check that every dependency resolves
+  versions                    print VERSIONS.md
+
+Bind your data in, e.g.:
+  apptainer run --cleanenv -B /data:/data nm_pipeline.sif anat --id S01 ... --out /data/out
+
+combat and normative read their priors from the priors image, mounted at
+/opt/nm_priors:
+  apptainer run --cleanenv -B /data:/data -B nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
+    nm_pipeline.sif normative ...
+To use other priors, bind them and set NM_COMBAT_PRIORS_DIR / NM_NM_PRIORS_DIR
+with --env.
+
+SynthSeg runs natively inside the image (same script, models and package
+versions as the FreeSurfer 8.2.0 image used for the UKB priors).
+
+The SynB0 distortion-correction route is NOT available in this container --
+it needs its own ~11 GB image and a per-user FreeSurfer license. Run
+nm_0 on the host for those subjects, or supply a reverse-PE scan and use
+the fully containerized topup route. See external/README_SYNB0.md.
+USAGE
+            ;;
+        *) echo "nm_pipeline: unknown subcommand '${cmd}' (try: help)" >&2; exit 1 ;;
+    esac

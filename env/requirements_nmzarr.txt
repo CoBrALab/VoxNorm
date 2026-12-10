@@ -1,0 +1,16 @@
+# nmzarr converter -- PCNtoolkit 1.4 voxel-model zips -> Zarr v3.
+# No PCNtoolkit: the converter reads the saved JSON directly.
+# Versions match env/requirements_pipeline.txt (Python 3.12).
+numpy==2.5.3
+zarr==3.4.0
+numcodecs==0.17.0
+nibabel==5.4.2
+pyarrow==25.0.1
+
+# Optional: only needed to OPEN a store over http(s)://. Not installed in
+# env/.venv. fsspec's HTTP backend imports aiohttp and requests; without
+# them zarr fails with "HTTPFileSystem requires requests and aiohttp".
+# For s3:// add s3fs.
+# fsspec==2026.4.0
+# aiohttp==3.14.5
+# requests==2.34.2

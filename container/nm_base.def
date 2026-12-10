@@ -1,0 +1,217 @@
+# nm_base.def — the heavy layer: every tool and Python environment
+# nm_pipeline needs, and none of its own code. Rebuilt when a tool version or
+# a requirements file changes. The thin layer (nm_pipeline.def) adds the code.
+#
+# Build:  container/build.sh base
+#
+# Two stages. "build" downloads, unpacks and installs; the final image copies
+# only /opt out of it, so download tools, package caches and unused parts of
+# each tool never reach the image.
+#
+# >>> BUILD WITH MODULES UNLOADED. <<<
+# A module tree can shadow the system apptainer with an older build that
+# lacks apptainer 1.5's unprivileged build path. build.sh runs `module purge`.
+#
+# build.sh first copies three things out of the images the host runs them
+# from, so the container runs the same files:
+#   _synthseg/    mri_synthseg script, LUT and the two models a01 uses
+#   _synthstrip/  mri_synthstrip script and its --no-csf model
+#   _greedy/      the greedy binary
+
+# =============================================================================
+Bootstrap: docker
+From: ubuntu:24.04
+Stage: build
+# =============================================================================
+
+%files
+    ../bin/nm_dependencies.sh           /build/nm_dependencies.sh
+    ../env/requirements_pipeline.txt    /build/requirements_pipeline.txt
+    ../env/requirements_seg.txt         /build/requirements_seg.txt
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    # build-essential: surfa (SynthSeg/SynthStrip) has no Python 3.10 wheel and
+    # compiles from source. It stays in this stage.
+    apt-get install -y --no-install-recommends ca-certificates curl unzip bzip2 git build-essential
+
+    # A fresh work folder: /tmp can keep files from an earlier build attempt.
+    W=$(mktemp -d)
+
+    # The tools the pipeline calls, from the dependency manifest's
+    # container-mode rows: the copy steps below keep only these.
+    REQUIRED_BINS=$(bash -c '. /build/nm_dependencies.sh; nm_deps_required_bins all container')
+
+    # --- ANTs 2.6.2 (prebuilt; only the binaries the manifest lists) --------
+    # Do not change the version without comparing outputs: DenoiseImage
+    # differs slightly between ANTs releases.
+    cd "${W}"
+    curl -fsSL -o ants.zip \
+      "https://github.com/ANTsX/ANTs/releases/download/v2.6.2/ants-2.6.2-ubuntu-24.04-X64-gcc.zip"
+    unzip -o -q ants.zip -d "${W}/ants_full"
+    ants_bin=$(dirname "$(find "${W}/ants_full" -type f -name N4BiasFieldCorrection | head -n 1)")
+    mkdir -p /opt/ants/bin
+    for t in ${REQUIRED_BINS}; do
+        if [ -e "${ants_bin}/${t}" ]; then cp -a "${ants_bin}/${t}" /opt/ants/bin/; fi
+    done
+    # Shared libraries only: the zip's lib/ also holds static .a files, which
+    # nothing loads at run time.
+    if [ -d "${ants_bin}/../lib" ]; then
+        mkdir -p /opt/ants/lib
+        find "${ants_bin}/../lib" -maxdepth 1 -name '*.so*' -exec cp -a {} /opt/ants/lib/ \;
+    fi
+
+    # --- FSL 6.0.7.7: only the packages behind the tools nm_pipeline calls --
+    # Versions from the FSL 6.0.7.7 release manifest (fsl-6.0.7.7_linux-64.yml).
+    #   fsl-avwutils   fslmaths fslmerge fslreorient2std fslroi fslselectvols fslval
+    #   fsl-bet2       bet          fsl-fdt     dtifit
+    #   fsl-topup      topup, etc/flirtsch/b02b0.cnf
+    #   fsl-eddy       eddy_cpu     fsl-eddy_qc eddy_quad (Python)
+    #   fsl-libvis     slicer, which eddy_quad calls for its images
+    #   fsl-base       etc/fslconf/fsl.sh
+    # micromamba is only a build tool here; it is not in the final image.
+    curl -fsSL https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C "${W}" bin/micromamba
+    export MAMBA_ROOT_PREFIX="${W}/mamba"
+    "${W}/bin/micromamba" create -y -q -p /opt/fsl \
+      -c https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/ -c conda-forge \
+      fsl-base=2309.2 fsl-avwutils=2209.2 fsl-bet2=2111.4 fsl-fdt=2202.6 \
+      fsl-topup=2203.2 fsl-eddy=2111.0 fsl-eddy_qc=v1.2.3 fsl-libvis=2111.0 \
+      python=3.11 numpy=1.24 matplotlib=3.8 nibabel=5 openblas=0.3.23 boost-cpp=1.81 \
+      "setuptools<81"
+    # setuptools 81 removed pkg_resources, which eddy_quad imports first.
+    # Parts no tool reads at run time.
+    rm -rf /opt/fsl/pkgs /opt/fsl/include /opt/fsl/share/doc /opt/fsl/share/man \
+           /opt/fsl/conda-meta/*.json.bak
+    find /opt/fsl -name '*.a' -delete
+    find /opt/fsl -name '__pycache__' -type d -prune -exec rm -rf {} +
+
+    # --- uv and the managed Pythons every venv is bound to --------------------
+    curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="${W}/uvbin" sh
+    export UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR="${W}/uvcache"
+    "${W}/uvbin/uv" python install 3.10 3.12
+
+    # --- pipeline venv (Python 3.12): DWI, matrices, ComBat, normative ------
+    # --no-deps: the requirements file is a complete lock.
+    "${W}/uvbin/uv" venv /opt/venvs/pipeline --python 3.12 --managed-python
+    "${W}/uvbin/uv" pip install --python /opt/venvs/pipeline/bin/python --no-deps \
+      -r /build/requirements_pipeline.txt
+
+    # --- seg venv (Python 3.10): SynthSeg and SynthStrip ----------------------
+    "${W}/uvbin/uv" venv /opt/venvs/seg --python 3.10 --managed-python
+    "${W}/uvbin/uv" pip install --python /opt/venvs/seg/bin/python --no-deps \
+      --index-strategy unsafe-best-match -r /build/requirements_seg.txt
+    # Headers, tests and test binaries: nothing runs them. (tensorflow/lite
+    # stays: tensorflow imports it at start-up.)
+    sp=/opt/venvs/seg/lib/python3.10/site-packages
+    rm -rf "${sp}/tensorflow/include" \
+           "${sp}/torch/include" "${sp}/torch/test" "${sp}"/torch/bin/test_*
+
+    find /opt/venvs /opt/uv -name '__pycache__' -type d -prune -exec rm -rf {} +
+    rm -rf "${W}"
+    chmod -R a+rX /opt
+
+# =============================================================================
+Bootstrap: docker
+From: ubuntu:24.04
+Stage: final
+# =============================================================================
+
+%files from build
+    /opt/ants
+    /opt/fsl
+    /opt/uv
+    /opt/venvs
+
+%files
+    # The manifest, so %test can derive the tool list from it. The thin layer
+    # replaces this copy with the current one.
+    ../bin/nm_dependencies.sh                   /opt/nm_dependencies.sh
+    _greedy/greedy                              /opt/greedy/bin/greedy
+    _synthseg                                   /opt/synthseg
+    _synthstrip                                 /opt/synthstrip
+
+%labels
+    org.opencontainers.image.title        nm_pipeline-base
+    org.opencontainers.image.description  External dependencies for nm_pipeline
+    ants                                  2.6.2
+    fsl                                   6.0.7.7 (subset)
+    greedy                                1.3.0-alpha (ITK-SNAP 4.4.0)
+    synthstrip                            1.8
+    synthseg                              FreeSurfer 8.2.0
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    # GNU grep with PCRE (lib_dwi.sh and lib_qc.sh use `grep -Po`), bc
+    # (nm_denoise), parallel, flock (util-linux), and the C/C++ runtimes the
+    # tools link against.
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        ca-certificates bc parallel util-linux grep sed gawk perl file \
+        libgomp1 libstdc++6 zlib1g
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    # SynthSeg and SynthStrip read their models from FREESURFER_HOME.
+    printf '#!/bin/sh\nexport FREESURFER_HOME=/opt/synthseg\nexec /opt/venvs/seg/bin/python -I /opt/synthseg/mri_synthseg "$@"\n' \
+      > /usr/local/bin/mri_synthseg
+    printf '#!/bin/sh\nexport FREESURFER_HOME=/opt/synthstrip\nexec /opt/venvs/seg/bin/python -I /opt/synthstrip/mri_synthstrip "$@"\n' \
+      > /usr/local/bin/synthstrip
+    chmod 755 /usr/local/bin/mri_synthseg /usr/local/bin/synthstrip /opt/greedy/bin/greedy
+    chmod -R a+rX /opt
+
+%environment
+    export FSLDIR="/opt/fsl"
+    export FSLOUTPUTTYPE="NIFTI_GZ"
+    export PATH="/opt/ants/bin:/opt/greedy/bin:${FSLDIR}/bin:${PATH}"
+    export ANTSPATH="/opt/ants/bin"
+    export NM_SYNTHSEG_PYTHON="/opt/venvs/seg/bin/python"
+    export TF_CPP_MIN_LOG_LEVEL=3
+    export NM_IN_CONTAINER=1
+    # FSL's Python scripts run without -I: keep ~/.local packages out.
+    export PYTHONNOUSERSITE=1
+
+%test
+    # A failure here fails the BUILD. The tool list comes from the manifest's
+    # container-mode rows; python is checked per venv below.
+    exec /bin/bash -c '
+    set -e
+    . /opt/nm_dependencies.sh
+    missing=""
+    for t in $(nm_deps_required_bins all container); do
+        case "$t" in python) continue ;; esac
+        command -v "$t" >/dev/null 2>&1 || missing="${missing} $t"
+    done
+    if [ -n "${missing}" ]; then
+        echo "FATAL: the base image is missing required tools:${missing}"
+        exit 1
+    fi
+    # Every binary finds its shared libraries.
+    broken=""
+    for f in /opt/ants/bin/* /opt/greedy/bin/* \
+             $(for t in bet2 dtifit eddy_cpu fslmaths fslmerge fslroi fslselectvols fslval topup; do echo /opt/fsl/bin/$t; done); do
+        if ldd "$f" 2>/dev/null | grep -q "not found"; then broken="${broken} $f"; fi
+    done
+    if [ -n "${broken}" ]; then
+        echo "FATAL: missing shared libraries:${broken}"
+        exit 1
+    fi
+    test -f /opt/fsl/etc/flirtsch/b02b0.cnf || { echo "FATAL: b02b0.cnf missing"; exit 1; }
+    greedy -version >/dev/null
+    N4BiasFieldCorrection --version >/dev/null
+    /opt/venvs/seg/bin/python -I -c "import tensorflow, torch, surfa, nibabel, scipy"
+    MPLCONFIGDIR=$(mktemp -d) /opt/venvs/pipeline/bin/python -I -c "import amico, dipy, pcntoolkit, pandas, pyarrow, nibabel, matplotlib, zarr"
+    # mri_synthstrip -h exits 1 after its help text: check the text instead.
+    synthstrip -h 2>&1 | grep -q "synthstrip.io" || { echo "FATAL: synthstrip does not run"; exit 1; }
+    # eddy_quad imports pkg_resources and eddy_qc before it parses its
+    # arguments. -h exits 2 after its usage text: check the text instead.
+    eddy_quad -h 2>&1 | grep -q "Single subject QC for dMRI data" \
+      || { eddy_quad -h; echo "FATAL: eddy_quad does not run"; exit 1; }
+    # The FSL tools eddy_quad runs from $FSLDIR/bin when it writes the report.
+    for b in fslsplit select_dwi_vols slicer; do
+      test -x "/opt/fsl/bin/${b}" || { echo "FATAL: ${b} missing (eddy_quad needs it)"; exit 1; }
+    done
+    echo "nm_pipeline base image: all required tools resolve."
+    '

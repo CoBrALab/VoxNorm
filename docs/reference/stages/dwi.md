@@ -1,0 +1,101 @@
+# DWI stages (d01–d05)
+
+The stages `bin/nm_0_dwi.sh` runs, in order. Each lives in
+`src/dwi/`, takes positional arguments, sets up its own
+environment and preflight, and can be run standalone against a subject
+directory that earlier stages have already populated. `<tp_root>` is the
+subject/timepoint directory, `<OUT>/<ID>/<TP>/`.
+
+Normally you do not call these directly; the orchestrator passes the right
+arguments, records the `logs/.state/done_dNN` resume marker and runs the QC
+checks. Each stage's tool output goes to `logs/dwi/<stage>.log`, for example
+`logs/dwi/d03_run_eddy.log`.
+
+```{describe} d01_prepare_dwi.sh <outdir> <dwi> <bval> <bvec> <pe_dir> <readout_time> <route> [<dwi_rev> <bval_rev> <bvec_rev> <pe_dir_rev> <readout_time_rev>]
+
+:Requires: nothing prior. `<route>` is `topup` or `synb0`; the five reverse-series arguments are required when and only when the route is `topup`. An empty `<bval_rev>` and `<bvec_rev>` mark a b0-only reverse scan (a fieldmap): its first volume is the reverse b0.
+:Tools: `fslroi`, `fslmerge`, `fslval`, `mnc2nii`
+:Writes: `dwi/dwi.bval`, `dwi.bvec` (links to the inputs), `dwi_pad.nii.gz` (even slice count), `dwi_rev.bval`, `dwi_rev.bvec` (topup route, unless b0-only), `dwi_rev_pad.nii.gz` (topup route), `shells.txt` (`<nominal_b> <n_directions>` per shell), `topup/b0_main.nii.gz`, `topup/b0_pair.nii.gz` (topup route), `topup/acqparams.txt` (two FSL-format rows), `topup/index.txt`
+:QC checks: `b0_present`
+
+Reads the inputs where they are, detects shells from the b-values, extracts
+the first b0 of each series and builds everything `topup` and `eddy` need.
+`dwi_pad.nii.gz` is a padded image when the slice count is odd. When it is
+even, it is a link to a `.nii.gz` input, or the gzipped copy of a `.nii`
+input. If neither
+series has a b0, writes a `WARN` row and exits 0 without writing anything
+past `dwi_pad.nii.gz`; the orchestrator then stops the run without marking
+d01 done.
+```
+
+```{describe} d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>]
+
+:Requires: d01. `<t1>` (`.nii` or `.nii.gz`) is required when and only when the route is `synb0`.
+:Tools: `topup`, `bet`, `fslmaths`, the FSL `b02b0.cnf` config; on the SynB0 route also `apptainer`, the SynB0-DISCO image and a FreeSurfer license
+:Writes: `dwi/topup/topup_fieldcoef.nii.gz`, `topup_movpar.txt`, `b0_all_topup.nii.gz`, `b0_all_topup_avg.nii.gz`, `b0_all_topup_avg_brain.nii.gz`, `b0_all_topup_avg_brain_mask.nii.gz`
+:QC checks: none
+
+Estimates the susceptibility field by whichever route the data supports.
+Both routes produce the same output contract, which is why d03 to d05 are
+route-agnostic. The brain mask here is the tight one ({envvar}`NM_DWI_BET_F_TOPUP`,
+`bet -f 0.6`) that constrains `eddy`'s optimization.
+```
+
+```{describe} d03_run_eddy.sh <tp_root> <nthreads>
+
+:Requires: d01, d02
+:Tools: `eddy_cpu`, `bet`, `fslroi`, `mnc2nii`; `eddy_quad` (optional; its failure is tolerated)
+:Writes: `dwi/eddy/dwi.nii.gz` (corrected 4-D series), `dwi.eddy_rotated_bvecs` (d04 and d05 use these, not the input bvecs), `dwi.eddy_*` reports, `b0_brain.nii.gz`, `b0_brain_mask.nii.gz` (the looser {envvar}`NM_DWI_BET_F_EDDY` mask the fits use), `qc/dwi/eddy.pdf`, `qc/dwi/eddy.json`
+:QC checks: `eddy_mot_abs`, `eddy_mot_rel`, `eddy_outliers` (read from `eddy.json`; `SKIP` if absent)
+
+Eddy-current, motion and susceptibility correction with the UK Biobank flag
+set, plus `--niter=5` and `--data_is_shelled` so sparse extra shells pass
+`eddy`'s shelledness test. Uses the first b0 as reference.
+```
+
+```{describe} d04_fit_dti.sh <tp_root> <dti_shell>
+
+:Requires: d01–d03. `<dti_shell>` is a nominal b-value; the detected shell nearest it is used.
+:Tools: `dtifit`, `fslselectvols`, `mnc2nii`; the DWI Python environment ({envvar}`NM_DWI_VENV`) with matplotlib for the QC image (its failure is tolerated)
+:Writes: `dwi/dti/dti_FA.nii.gz`, `dti_MD.nii.gz` (the markers), and `dtifit`'s `dti_L1/L2/L3/MO/S0/V1/V2/V3`; `qc/dwi/dti.png` (FA and MD, one row each)
+:QC checks: `dwi_shell_present`
+
+Tensor fit on the b0s plus one shell. Warns and skips (no output) when the
+acquisition has no diffusion-weighted shell.
+```
+
+```{describe} d05_fit_noddi.sh <tp_root> <min_shell_dirs> [<noddi_shells_csv>]
+
+:Requires: d01–d03. Uses the b0s plus the detected shell nearest each value of {envvar}`NM_DWI_NODDI_SHELLS` (default `1000,2000`); a shell with fewer than `<min_shell_dirs>` directions is never chosen; `<noddi_shells_csv>` overrides the selection.
+:Tools: `fslselectvols`, `mnc2nii`, the DWI Python environment ({envvar}`NM_DWI_VENV`) with AMICO and matplotlib
+:Writes: `dwi/noddi/noddi_ICVF.nii.gz` (AMICO's NDI), `noddi_ISOVF.nii.gz` (FWF), `noddi_OD.nii.gz` (ODI), plus AMICO's raw output; `qc/dwi/noddi.png` (ICVF, ISOVF and OD, one row each)
+:QC checks: `noddi_shell_coverage`
+
+Multi-shell NODDI via AMICO on the shell-subsetted, eddy-corrected data.
+Warns and skips when no shell near the targets has enough directions.
+```
+
+```{describe} dwi_render_qc.py --out <png> --mask <mask> [--title <text>] <MARKER>=<map> [...]
+The Python worker behind `dti.png` and `noddi.png`, run inside the DWI
+environment. One row per marker (`FA`, `MD`, `ICVF`, `ISOVF`, `OD`): five
+axial, two coronal and two sagittal slices through the mask, reoriented to
+RAS and drawn in neurological convention, on a fixed display range per marker
+(0–1; MD 0–3 × 10⁻³ mm²/s). d04 and d05 call it last, through
+`nm_dwi_qc_montage` in `lib_dwi.sh`; a failure is a warning, never fatal.
+The layout and the ranges live in `src/lib/qc_montage.py`, which step 1's
+QC images share.
+```
+
+```{describe} d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
+
+:Requires: `<study_path>/<subject>/` with the shell-subsetted `dwi.nii.gz`, `mask.nii.gz` and the gradient files
+:Tools: the DWI Python environment ({envvar}`NM_DWI_VENV`), `dmri-amico`
+:Writes: `noddi_ICVF.nii.gz`, `noddi_ISOVF.nii.gz`, `noddi_OD.nii.gz` and AMICO's raw output under `<output_path>`
+:QC checks: none
+
+The Python worker d05 runs inside the DWI environment. Accepts both older
+and newer AMICO output names (`fit_ICVF`/`fit_NDI`, `fit_OD`/`fit_ODI`,
+`fit_ISOVF`/`fit_FWF`) and renames them to nm_pipeline's marker stubs. Runs
+single-threaded on purpose. Exits with the usage line on a wrong argument
+count.
+```

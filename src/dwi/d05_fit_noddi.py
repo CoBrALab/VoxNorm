@@ -1,0 +1,91 @@
+#!/usr/bin/env python
+"""d05_fit_noddi.py — NODDI fit via AMICO, producing nm_pipeline's ICVF/ISOVF/OD markers.
+
+Expects <study_path>/<subject>/ to already contain the shell-subsetted
+dwi.nii.gz and its mask.nii.gz, matching the bval/bvec passed in.
+
+Usage: d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
+"""
+
+import os
+import shutil
+import sys
+
+import amico
+
+# AMICO output name -> nm_pipeline marker name. AMICO renamed these between
+# versions (fit_ICVF/fit_OD/fit_ISOVF became fit_NDI/fit_ODI/fit_FWF), so
+# accept either spelling rather than pinning a version.
+MARKER_CANDIDATES = {
+    "noddi_ICVF": ("fit_NDI", "fit_ICVF"),
+    "noddi_OD": ("fit_ODI", "fit_OD"),
+    "noddi_ISOVF": ("fit_FWF", "fit_ISOVF"),
+}
+
+
+def collect_results(output_path):
+    """Rename AMICO's outputs to nm_pipeline's marker stubs."""
+    available = os.listdir(output_path)
+
+    for marker, candidates in MARKER_CANDIDATES.items():
+        found = None
+        for candidate in candidates:
+            for name in available:
+                stem = name.split(".")[0]
+                if stem.lower() == candidate.lower():
+                    found = name
+                    break
+            if found:
+                break
+
+        if not found:
+            raise SystemExit(
+                f"Error: could not find an AMICO output for {marker} "
+                f"(looked for any of {candidates}). AMICO wrote: {sorted(available)}"
+            )
+
+        dest = os.path.join(output_path, marker + ".nii.gz")
+        shutil.copyfile(os.path.join(output_path, found), dest)
+        print(f"{found} -> {os.path.basename(dest)}")
+
+
+def main():
+    if len(sys.argv) != 7:
+        raise SystemExit(__doc__.strip().splitlines()[-1])
+
+    study_path = sys.argv[1]
+    subject = sys.argv[2]
+    output_path = sys.argv[3]
+    bval = sys.argv[4]
+    bvec = sys.argv[5]
+    shells = [float(b) for b in sys.argv[6].split(",")]
+
+    os.makedirs(output_path, exist_ok=True)
+    scheme = os.path.join(study_path, subject, "amico.scheme")
+
+    print(f"Shells passed to AMICO: {shells}")
+    amico.util.fsl2scheme(bval, bvec, schemeFilename=scheme, bStep=shells)
+
+    ae = amico.Evaluation(study_path=study_path, subject=subject, output_path=output_path)
+    ae.load_data(
+        dwi_filename="dwi.nii.gz",
+        scheme_filename="amico.scheme",
+        mask_filename="mask.nii.gz",
+        b0_thr=10,
+    )
+
+    ae.set_model("NODDI")
+    # Both pinned to 1
+    ae.set_config("nthreads", 1)
+    ae.set_config("BLAS_nthreads", 1)
+
+    ae.generate_kernels()
+    ae.load_kernels()
+    ae.fit()
+    ae.save_results()
+
+    collect_results(output_path)
+
+
+if __name__ == "__main__":
+    main()
