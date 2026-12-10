@@ -33,7 +33,7 @@ With `--intermediate-template`, the subject is first registered to a
 study-specific template with the same settings. A fixed Greedy registration
 maps that template to UKB (NCC 2x2x2, T1 only). It is computed once per
 template by
-[nm_prep_intermediate_template.sh](../reference/cli/nm_prep_intermediate_template.md).
+[voxnorm prep-intermediate-template](../reference/cli/nm_prep_intermediate_template.md).
 The two steps are composed into one displacement field, so the data are
 resampled once. The affine file is then an identity, and the whole mapping is
 in the field.

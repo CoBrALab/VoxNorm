@@ -1,6 +1,6 @@
 # How to score subjects against the normative models
 
-`bin/nm_4_normative.sh` is the last step. It predicts a z-score for
+`voxnorm normative` is the last step. It predicts a z-score for
 every subject at every voxel: how far this brain sits from the normative
 expectation for its age, sex and local CSF partial volume. The z-scores are
 written as whole-brain matrices and as per-subject volumes.
@@ -11,12 +11,13 @@ first, and saves what it fits. `--mode fit` builds new models from your
 controls alone, with no priors.
 
 ```bash
-bin/nm_4_normative.sh --demographics demographics.tsv --mode MODE [--combat] \
+voxnorm normative --demographics demographics.tsv --mode MODE [--combat] \
+  --matrices results/.matrices --results nm_results/ \
   [--marker NAME ...] [--n-synthesized N|full] [--cv [K]] \
   [--space ukb|native|both] ...
 ```
 
-Full option list: [nm_4_normative.sh](../reference/cli/nm_4_normative.md).
+Full option list: [voxnorm normative](../reference/cli/nm_4_normative.md).
 It needs the pretrained models, which are not bundled; see
 [External assets](../installation.md#external-assets).
 
@@ -55,8 +56,8 @@ SD above 0.01, the rule of the UKB training. The selection therefore comes
 from your controls, and can differ from the priors' at the same voxel.
 
 ```bash
-bin/nm_4_normative.sh --demographics demographics.tsv --mode fit \
-  --results nm_results_fit/ --cv 10
+voxnorm normative --demographics demographics.tsv --mode fit \
+  --matrices results/.matrices --results nm_results_fit/ --cv 10
 ```
 
 Use it to fit UK Biobank itself, or when your cohort's controls may be
@@ -90,13 +91,13 @@ Because the format matches, reapplying them needs no conversion step:
 
 ```bash
 # fit and save
-bin/nm_4_normative.sh --demographics demographics_combat.tsv --combat \
-  --mode extend --results nm_results/ --marker MD
+voxnorm normative --demographics demographics_combat.tsv --combat \
+  --mode extend --matrices results/.matrices --results nm_results/ --marker MD
 
 # re-score against exactly those models
-bin/nm_4_normative.sh --demographics demographics_combat.tsv --combat \
+voxnorm normative --demographics demographics_combat.tsv --combat \
   --mode apply --models nm_results/extended_models \
-  --results nm_results_reapplied/ --marker MD
+  --matrices results/.matrices --results nm_results_reapplied/ --marker MD
 ```
 
 Run on the same cohort, that second command reproduces the first's matrices
@@ -342,8 +343,9 @@ stays readable, so the console prints medians only.
 
 Stage n03 draws four figures per marker in `qc/normative/`. Each subtitle
 states the number of controls and which metrics and z it shows. To redraw
-them without refitting, run `src/normative/n03_qc_figures.sh --marker <marker>
---results <results> --matrices <matrices>`.
+them without refitting, run the stage script `n03_qc_figures.sh --marker
+<marker> --results <results> --matrices <matrices>` (see
+[Run a stage script](../installation.md#run-a-stage-script-or-selftest)).
 
 **Run `--cv` before you judge the figures.** Without it, the fit metrics are
 in-sample and the controls' z comes from the rows the extension was fitted
@@ -404,10 +406,10 @@ Memory: about 0.25 GB per worker, about 5 GB in the main process, and about
 workers. On a node whose `/tmp` is held in RAM, as on diskless compute nodes,
 the scratch files count as memory too.
 
-To run the markers in parallel on a cluster, write one
-`bin/nm_4_normative.sh --marker <M> ...` command per marker to a joblist and
-submit it with your scheduler. Each marker writes its own logs, so the jobs can share
-one `--results` folder. `nm_4_normative.sh` does not submit jobs itself.
+To run the markers in parallel on a cluster, run one
+`voxnorm normative --marker <M> ...` command per marker, one per scheduler
+task. Each marker writes its own logs, so the jobs can share one `--results`
+folder. `voxnorm normative` does not submit jobs itself.
 
 `--chunk N` (repeatable) restricts a run to one block of 10,000 voxels: a
 test, or a quick look. The other voxels are NaN in the outputs.

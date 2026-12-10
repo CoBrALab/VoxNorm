@@ -1,11 +1,11 @@
 # Quickstart
 
 This walks one subject through every step, then shows how to scale to a
-cohort. It assumes the [installation](installation.md) is done and
-`bin/nm_preflight.sh --all` passes.
+cohort. It assumes the [installation](installation.md) is done: the
+`voxnorm` command is defined and `voxnorm preflight --all` passes.
 
 You start from a [BIDS](https://bids-specification.readthedocs.io/) dataset
-in `bids/`. Throughout, `<sub>` and `<ses>` are the labels of one session in
+in `bids/`, and run every command from the folder that holds `bids/`. Throughout, `<sub>` and `<ses>` are the labels of one session in
 it: `01` and `1` for `sub-01/ses-1/`. If your data is not in BIDS, or you
 already have DTI and NODDI maps, follow the
 [DWI](howto/dwi-reconstruction.md#without-bids-flag-mode) and
@@ -14,7 +14,7 @@ already have DTI and NODDI maps, follow the
 ## 1. Check what you have
 
 ```bash
-bin/nm_list_inputs.sh --bids bids/ --results results/ \
+voxnorm list-inputs --bids bids/ --results results/ \
   --joblist-dwi joblist_dwi.txt --joblist-anat joblist_anat.txt
 ```
 
@@ -28,7 +28,7 @@ You use the two joblists in [Scaling to a cohort](#scaling-to-a-cohort).
 ## 2. Reconstruct the diffusion data
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id <sub> --timepoint <ses> --out results/
+voxnorm dwi --bids bids/ --id <sub> --timepoint <ses> --out results/
 ```
 
 The run first prints the inputs it found in the dataset: the DWI series,
@@ -40,7 +40,7 @@ and `dti_MD.nii.gz`, and `dwi/noddi/` contains the three NODDI maps.
 ## 3. Preprocess into template space
 
 ```bash
-bin/nm_1_anat.sh --bids bids/ --id <sub> --timepoint <ses> --out results/
+voxnorm anat --bids bids/ --id <sub> --timepoint <ses> --out results/
 ```
 
 The run takes the T1w from the session's `anat/` folder, and the FA, MD and
@@ -62,7 +62,7 @@ first unfinished stage.
 Once every subject you want is processed:
 
 ```bash
-bin/nm_2_matrices.sh results/
+voxnorm build-matrices results/
 ```
 
 This scans `results/sub-<sub>/ses-<ses>/` into a manifest, then writes one subject ×
@@ -96,7 +96,7 @@ in [File formats](reference/file_formats.md#demographics-table).
 ## 6. Harmonize (optional)
 
 ```bash
-bin/nm_3_combat.sh --demographics demographics.tsv --matrices results/.matrices
+voxnorm combat --demographics demographics.tsv --matrices results/.matrices
 ```
 
 Uses ComBat-Predict to harmonize supplied images to UK Biobank priors. Writes `results/.matrices/matrices/<marker>_combat.parquet` for each marker, a QC
@@ -107,7 +107,7 @@ collapsed to one level).
 ## 7. Score against the normative models (optional)
 
 ```bash
-bin/nm_4_normative.sh --demographics results/.matrices/demographics_combat.tsv \
+voxnorm normative --demographics results/.matrices/demographics_combat.tsv \
   --mode extend --combat --matrices results/.matrices --results nm_results/
 ```
 
@@ -121,9 +121,9 @@ your controls should score close to mean 0, SD 1.
 ## Scaling to a cohort
 
 Steps 0 and 1 process one session per call. In section 1, the lister wrote
-one command per ready session to each joblist. Run `joblist_dwi.txt` first,
-then `joblist_anat.txt`, with one line per scheduler task or with GNU
-parallel:
+one command per ready session to each joblist. Each line is a complete
+`apptainer run` command. Run `joblist_dwi.txt` first, then
+`joblist_anat.txt`, with one line per scheduler task or with GNU parallel:
 
 ```bash
 parallel -j 4 < joblist_dwi.txt
@@ -137,7 +137,7 @@ shows how to fix them. Never let two tasks share the same
 directory.
 
 Step 3 runs several markers at a time with `--jobs N` (about 3 GB of memory
-each). Step 4 runs markers one after another; to run them in parallel, run
-`src/normative/n01_transfer_models.sh --marker <M> ...` once per marker
-under your scheduler; see the
-[stage reference](reference/stages/normative.md).
+each). Step 4 runs markers one after another. To run them in parallel, run
+`voxnorm normative --marker <M> ...` once per marker under your scheduler,
+with the same `--results` folder; see
+[How to score a cohort](howto/normative-transfer.md).

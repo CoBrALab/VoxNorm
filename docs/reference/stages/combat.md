@@ -140,7 +140,8 @@ path. It also runs `fit` and then `apply` end to end on a synthetic build,
 and checks that `apply` reproduces the fit's output row for row. Needs only the ComBat environment, no priors:
 
 ```bash
-env/.venv/bin/python src/combat/c01_apply_combat_selftest.py
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/combat/c01_apply_combat_selftest.py
 ```
 
 Prints `ALL CHECKS PASSED` and exits 0 on success.

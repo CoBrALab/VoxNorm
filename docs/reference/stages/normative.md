@@ -336,7 +336,8 @@ reordered tissue matrices, and a whole run on a 40³ grid that writes every
 output. About 4 s:
 
 ```bash
-env/.venv/bin/python src/normative/n03_qc_figures_selftest.py
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n03_qc_figures_selftest.py
 ```
 
 ## n01_transfer_models_selftest.py
@@ -349,5 +350,6 @@ exemption, mode resolution, the extended-store path round-trip, the UKB batch
 remap, and the batch-level rules). Runs without PCNtoolkit or a model store:
 
 ```bash
-env/.venv/bin/python src/normative/n01_transfer_models_selftest.py
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n01_transfer_models_selftest.py
 ```

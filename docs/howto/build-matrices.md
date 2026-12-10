@@ -1,16 +1,16 @@
 # How to build the cohort matrices
 
-`bin/nm_2_matrices.sh` collects every processed
+Step 2, `voxnorm build-matrices`, collects every processed
 subject/timepoint into subject × voxel matrices, one per marker, ready for
 harmonization and normative modelling.
 
 ```bash
-bin/nm_2_matrices.sh [results_root] [--output-dir DIR] \
+voxnorm build-matrices results/ [--output-dir DIR] \
   [--manifest manifest.tsv] [--cores N] [--force]
 ```
 
 Full option list:
-[nm_2_matrices.sh](../reference/cli/nm_2_matrices.md).
+[voxnorm build-matrices](../reference/cli/nm_2_matrices.md).
 
 Three stages run in order:
 
@@ -20,10 +20,11 @@ Three stages run in order:
 | m02 | `m02_collect_qc.py` | gather every session's quality checks into `qc/`: tables and a heatmap ([review them](qc-review.md#review-a-cohort)) |
 | m03 | `m03_build_matrices.py` | check every input file, write `manifest_completeness.tsv`, then build the tissue matrices and one matrix per marker, all in `matrices/` |
 
-The positional `results_root` is the tree step 1 wrote to (default
-{envvar}`NM_RESULTS_DIR`). Everything is written under `--output-dir`,
-which defaults to `<results_root>/.matrices`, beside the subject
-directories. `--cores N` builds N of the 9 matrices at the same time
+The positional `results_root` (here `results/`) is the tree step 1 wrote
+to. In the container, always give it: the default,
+{envvar}`NM_RESULTS_DIR`, is inside the image. Everything is written under
+`--output-dir`, which defaults to `<results_root>/.matrices`, beside the
+subject directories. `--cores N` builds N of the 9 matrices at the same time
 (default 1). Each worker needs about 4 GB of memory, so on a SLURM
 allocation pass the smaller of your CPU count and your memory in GB / 4.
 
