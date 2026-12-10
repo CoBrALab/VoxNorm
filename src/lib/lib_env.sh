@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib_env.sh — all environment setup for nm_pipeline: which tools to bring onto
+# lib_env.sh — all environment setup for VoxNorm: which tools to bring onto
 # PATH, which Python environment to activate, and how many threads to use.
 #
 # Not meant to be executed. It is sourced automatically at the END of
@@ -14,10 +14,10 @@
 # THREE ENVIRONMENTS
 # ---------------------------------------------------------------------------
 #
-# nm_pipeline has to run in three places, and this file is the only one that knows
+# VoxNorm has to run in three places, and this file is the only one that knows
 # the difference:
 #
-#   container  inside the nm_pipeline image. Detected via APPTAINER_CONTAINER /
+#   container  inside the VoxNorm image. Detected via APPTAINER_CONTAINER /
 #              SINGULARITY_CONTAINER / NM_IN_CONTAINER. Setup is a no-op.
 #   manual     the default on a host: the tools are already on PATH. Setup is
 #              a no-op; nm_preflight.sh catches a missing tool.
@@ -156,7 +156,7 @@ nm_apply_thread_env() {
 # numba JIT-caches to a path next to its cache config, and pytensor (pymc's
 # backend -- the actual normative-model fitting in n01_transfer_models.py)
 # compiles C extensions into ~/.pytensor. None of them consult
-# NM_TMPDIR_ROOT or anything else nm_pipeline already sets. That is harmless
+# NM_TMPDIR_ROOT or anything else VoxNorm already sets. That is harmless
 # on a login node, but on this cluster $HOME is mounted READ-ONLY on compute
 # nodes, so the first `import arviz` inside a qbatch job (transitively pulled
 # in by pcntoolkit) dies on that stamp-file write with a permission error --
@@ -175,7 +175,7 @@ nm_apply_cache_env() {
   # ~/.pytensorrc override its default ~/.pytensor. Don't clobber a value the
   # user set deliberately. A shared compiledir across the concurrent array
   # tasks one qbatch joblist submits is a supported, file-locked use case on
-  # pytensor's end, not a race condition nm_pipeline needs to work around.
+  # pytensor's end, not a race condition VoxNorm needs to work around.
   if [[ -z "${PYTENSOR_FLAGS:-}" ]]; then
     export PYTENSOR_FLAGS="base_compiledir=${NM_CACHE_DIR}/pytensor"
   fi

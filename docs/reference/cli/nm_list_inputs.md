@@ -3,7 +3,7 @@
 Scan a BIDS dataset (or a flat cohort directory) of raw inputs and report,
 per subject/session, what steps 0 and 1 would use and whether they can run.
 In BIDS mode it also writes the joblists for both steps. Nothing downstream
-reads its output, and it never writes to a nm_pipeline output directory. It reads
+reads its output, and it never writes to a VoxNorm output directory. It reads
 `--results` only to leave finished sessions out of the joblists.
 
 ```text

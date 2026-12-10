@@ -1,6 +1,6 @@
 # Quality checks and thresholds
 
-How nm_pipeline's QC system is split, what its thresholds mean, and what the
+How VoxNorm's QC system is split, what its thresholds mean, and what the
 provenance record holds. The check inventory is in
 [Quality checks](../reference/quality-checks.md); reviewing a specific run is
 in [How to review a run's QC](../howto/qc-review.md).
@@ -57,7 +57,7 @@ keep running.
 
 ## Provenance
 
-`provenance.txt` records the nm_pipeline version (from `git describe`), commit,
+`provenance.txt` records the VoxNorm version (from `git describe`), commit,
 whether the working tree was dirty, host, thread count, environment mode, the
 full invocation, every `NM_*` variable that differs from its default,
 and one line per tool with its version. The point is that any result can be

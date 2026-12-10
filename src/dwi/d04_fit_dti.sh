@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # d04_fit_dti.sh — tensor fit on the b0 + single-shell subset of the corrected
-# data, producing nm_pipeline's FA and MD markers.
+# data, producing VoxNorm's FA and MD markers.
 #
 # The tensor is fit on ONE shell plus the b0s, not the full multi-shell data
 #
@@ -10,7 +10,7 @@
 # Requires d01-d03 to have run against the same <tp_root>.
 #
 # Outputs (written into dwi/dti/, per src/lib/lib_paths.sh):
-#   dti_FA.nii.gz, dti_MD.nii.gz    - nm_pipeline markers, feed nm_1_anat.sh
+#   dti_FA.nii.gz, dti_MD.nii.gz    - VoxNorm markers, feed nm_1_anat.sh
 #   dti_L1/L2/L3/MO/S0.nii.gz, dti_V1/V2/V3.nii.gz
 #                                   - dtifit's other outputs, kept for QC/debug
 #   qc/dwi/dti.png             - FA and MD montage, one row each

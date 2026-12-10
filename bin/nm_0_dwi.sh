@@ -296,12 +296,12 @@ else
     echo "Error: --t1 file not found: $(nm_rel "${_t1}")" >&2
     exit 1
   fi
-  # The SynB0 route cannot run inside the nm_pipeline container: it shells out to
+  # The SynB0 route cannot run inside the VoxNorm container: it shells out to
   # its own ~11 GB Apptainer image, and nesting containers needs privileges
   # that are not available. Refuse HERE, before any work
   if [[ "${NM_ENV_MODE:-}" == "container" ]]; then
     echo "Error: the SynB0 distortion-correction route is not available inside the" >&2
-    echo "nm_pipeline container. SynB0-DISCO ships as its own Apptainer image." >&2
+    echo "VoxNorm container. SynB0-DISCO ships as its own Apptainer image." >&2
     echo "To install SynB0-DISCO, follow the steps here https://github.com/MASILab/Synb0-DISCO" >&2
     echo "" >&2
     echo "This subject has no reverse phase-encoded scan, so it needs SynB0. Two ways" >&2

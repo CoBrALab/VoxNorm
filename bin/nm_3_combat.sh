@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nm_3_combat.sh — harmonize nm_pipeline's own microstructure matrices
+# nm_3_combat.sh — harmonize VoxNorm's own microstructure matrices
 # (step 2's matrices/) onto the UKB scale with the ComBat-EB prior
 # (combat_priors/), producing new, harmonized matrices. --mode fit estimates
 # the batch effects on the cohort's controls and saves them as models;

@@ -119,8 +119,8 @@ USAGE
           path="${FSLDIR:-}/etc/flirtsch/b02b0.cnf"
         fi
         # Only check absolute paths. A relative value means the consuming tool
-        # resolves it itself against its own install dir. nm_pipeline never
-        # resolves such a value, so nm_pipeline cannot meaningfully check it, and
+        # resolves it itself against its own install dir. VoxNorm never
+        # resolves such a value, so VoxNorm cannot meaningfully check it, and
         # asserting -e against $PWD is a false failure.
         [[ -z "${path}" || "${path}" != /* ]] && continue
         if [[ -e "${path}" ]]; then
@@ -158,7 +158,7 @@ USAGE
   # --- Success --------------------------------------------------------------
   if (( ${#missing_bins[@]} + ${#missing_files[@]} == 0 )); then
     if [[ "${quiet}" != "on" ]]; then
-      echo "nm_pipeline preflight OK  [mode: ${mode}]  ${#found_rows[@]} dependencies resolved (stages: ${stages})"
+      echo "VoxNorm preflight OK  [mode: ${mode}]  ${#found_rows[@]} dependencies resolved (stages: ${stages})"
       if [[ "${want_versions}" == "on" ]]; then
         local row n p pin pr installed tag
         for row in "${found_rows[@]}"; do
@@ -181,7 +181,7 @@ USAGE
   # Style follows nm_require_outputs: list everything, then say what to
   # do about it, keyed to the environment we actually detected.
   {
-    echo "Error: nm_pipeline cannot run -- required dependencies are missing."
+    echo "Error: VoxNorm cannot run -- required dependencies are missing."
     echo ""
     if ((${#missing_bins[@]} > 0)); then
       echo "Missing executables (${#missing_bins[@]}):"
@@ -207,7 +207,7 @@ USAGE
         echo "  build time precisely so this cannot reach a user."
         ;;
       manual)
-        echo "  nm_pipeline expects these on PATH. Put them on PATH, or load them"
+        echo "  VoxNorm expects these on PATH. Put them on PATH, or load them"
         echo "  from your module system with NM_ENV_MODE=modules and"
         echo "  NM_MODULE_LIST_STR=\"<module names>\"."
         ;;

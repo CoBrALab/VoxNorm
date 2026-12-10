@@ -58,7 +58,7 @@
 # reports on already-PROCESSED output. Nothing downstream reads this
 # script's output automatically -- it is a diagnostic for deciding what is
 # ready to submit, not a gate. It never writes to results/ or any other
-# nm_pipeline output; in BIDS mode it only reads --results to skip finished
+# VoxNorm output; in BIDS mode it only reads --results to skip finished
 # sessions.
 #
 # Usage:

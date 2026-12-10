@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib_paths.sh — the single definition of nm_pipeline's per-subject output
+# lib_paths.sh — the single definition of VoxNorm's per-subject output
 # layout: {OUT}/<ID>/<TIMEPOINT>/...
 #
 # Not meant to be executed directly. Sourced early from nm_config.sh

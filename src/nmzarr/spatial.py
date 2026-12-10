@@ -1,6 +1,6 @@
 """The voxel space of a store: the mask, its affine, and flat index -> grid index.
 
-Flat voxel j is matrix column j of nm_pipeline's matrices and model_<j> of the
+Flat voxel j is matrix column j of VoxNorm's matrices and model_<j> of the
 training archives. Its grid index comes from the voxel-index table
 (templates/UKB/mask_2mm_voxel_index.parquet):
 row j of the table is the (i, j, k) of that voxel in the NIfTI mask. The

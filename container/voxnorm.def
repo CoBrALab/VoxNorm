@@ -1,4 +1,4 @@
-# nm_pipeline.def — the thin layer: nm_pipeline's own code on top of the base
+# voxnorm.def — the thin layer: VoxNorm's own code on top of the base
 # (nm_base.def), which holds every tool and both Python environments. Building
 # it is a copy: no network, about 10 minutes (apptainer repacks the whole
 # image), rebuilt on every code change.
@@ -9,36 +9,36 @@ Bootstrap: localimage
 From: nm_base.sif
 
 %labels
-    org.opencontainers.image.title       nm_pipeline
-    org.opencontainers.image.source      https://github.com/CoBrALab/nm_pipeline
+    org.opencontainers.image.title       VoxNorm
+    org.opencontainers.image.source      https://github.com/CoBrALab/VoxNorm
     org.opencontainers.image.licenses    see LICENSE
 
 %files
-    # bin/ and src/ keep the repository's layout under /opt/nm_pipeline:
+    # bin/ and src/ keep the repository's layout under /opt/voxnorm:
     # every entry point finds its root from its own path.
-    ../bin                         /opt/nm_pipeline/bin
-    ../src                         /opt/nm_pipeline/src
-    ../templates                   /opt/nm_pipeline/templates
-    ../VERSIONS.md                 /opt/nm_pipeline/VERSIONS.md
-    ../README.md                   /opt/nm_pipeline/README.md
+    ../bin                         /opt/voxnorm/bin
+    ../src                         /opt/voxnorm/src
+    ../templates                   /opt/voxnorm/templates
+    ../VERSIONS.md                 /opt/voxnorm/VERSIONS.md
+    ../README.md                   /opt/voxnorm/README.md
     # version, commit and dirty flag, written by build.sh (the image has no git)
-    _nm_version                    /opt/nm_pipeline/.nm_version
+    _nm_version                    /opt/voxnorm/.nm_version
     # The base's copy of the manifest predates this code; replace it.
     ../bin/nm_dependencies.sh      /opt/nm_dependencies.sh
 
     # Not copied: the ComBat priors and the normative models. They ship as a
     # separate read-only image, nm_priors.sqfs (container/build.sh priors),
     # mounted at /opt/nm_priors:
-    #   apptainer run -B nm_priors.sqfs:/opt/nm_priors:image-src=/,ro nm_pipeline.sif ...
+    #   apptainer run -B nm_priors.sqfs:/opt/nm_priors:image-src=/,ro voxnorm.sif ...
 
 %post
     set -eu
-    find /opt/nm_pipeline -name '__pycache__' -type d -prune -exec rm -rf {} +
-    chmod -R a+rX /opt/nm_pipeline
-    find /opt/nm_pipeline -name '*.sh' -exec chmod a+rx {} +
+    find /opt/voxnorm -name '__pycache__' -type d -prune -exec rm -rf {} +
+    chmod -R a+rX /opt/voxnorm
+    find /opt/voxnorm -name '*.sh' -exec chmod a+rx {} +
 
 %environment
-    export NM_ROOT=/opt/nm_pipeline
+    export NM_ROOT=/opt/voxnorm
     export NM_ENV_MODE=container
     export NM_IN_CONTAINER=1
     # One Python environment for every pipeline step.
@@ -60,14 +60,14 @@ From: nm_base.sif
     export PYTHONNOUSERSITE=1
 
 %test
-    # The image CANNOT be built incomplete: this runs nm_pipeline's own preflight
+    # The image CANNOT be built incomplete: this runs VoxNorm's own preflight
     # over the whole manifest, so a missing tool or template fails the build
     # rather than the user's run.
     exec /bin/bash -c '
     set -e
-    export NM_ROOT=/opt/nm_pipeline NM_ENV_MODE=container
+    export NM_ROOT=/opt/voxnorm NM_ENV_MODE=container
     unset PERL5LIB PYTHONPATH
-    /opt/nm_pipeline/bin/nm_preflight.sh --all
+    /opt/voxnorm/bin/nm_preflight.sh --all
     /opt/venvs/pipeline/bin/python -I -c "import pcntoolkit, nibabel; print(\"pcntoolkit\", pcntoolkit.__version__)"
     # A broken numpy in a user site folder must not reach FSL'"'"'s Python.
     fake=$(mktemp -d); mkdir -p "${fake}/.local/lib/python3.11/site-packages/numpy"
@@ -79,27 +79,27 @@ From: nm_base.sif
 
 %runscript
     #!/bin/bash
-    # Subcommand dispatcher. `apptainer run --cleanenv nm_pipeline.sif <subcommand> [args]`
+    # Subcommand dispatcher. `apptainer run --cleanenv voxnorm.sif <subcommand> [args]`
     set -uo pipefail
-    export NM_ROOT=/opt/nm_pipeline
+    export NM_ROOT=/opt/voxnorm
     export NM_ENV_MODE=container PYTHONNOUSERSITE=1
     unset PERL5LIB PYTHONPATH
     cmd="${1:-help}"; shift || true
     case "${cmd}" in
-        dwi)            exec /opt/nm_pipeline/bin/nm_0_dwi.sh "$@" ;;
-        anat)           exec /opt/nm_pipeline/bin/nm_1_anat.sh "$@" ;;
-        build-matrices) exec /opt/nm_pipeline/bin/nm_2_matrices.sh "$@" ;;
-        combat)         exec /opt/nm_pipeline/bin/nm_3_combat.sh "$@" ;;
-        normative)      exec /opt/nm_pipeline/bin/nm_4_normative.sh "$@" ;;
-        list-inputs)    exec /opt/nm_pipeline/bin/nm_list_inputs.sh "$@" ;;
-        prep-intermediate-template) exec /opt/nm_pipeline/bin/nm_prep_intermediate_template.sh "$@" ;;
-        preflight)      exec /opt/nm_pipeline/bin/nm_preflight.sh "$@" ;;
-        versions)       exec cat /opt/nm_pipeline/VERSIONS.md ;;
+        dwi)            exec /opt/voxnorm/bin/nm_0_dwi.sh "$@" ;;
+        anat)           exec /opt/voxnorm/bin/nm_1_anat.sh "$@" ;;
+        build-matrices) exec /opt/voxnorm/bin/nm_2_matrices.sh "$@" ;;
+        combat)         exec /opt/voxnorm/bin/nm_3_combat.sh "$@" ;;
+        normative)      exec /opt/voxnorm/bin/nm_4_normative.sh "$@" ;;
+        list-inputs)    exec /opt/voxnorm/bin/nm_list_inputs.sh "$@" ;;
+        prep-intermediate-template) exec /opt/voxnorm/bin/nm_prep_intermediate_template.sh "$@" ;;
+        preflight)      exec /opt/voxnorm/bin/nm_preflight.sh "$@" ;;
+        versions)       exec cat /opt/voxnorm/VERSIONS.md ;;
         help|-h|--help)
             cat <<'USAGE'
-nm_pipeline container
+VoxNorm container
 
-  apptainer run --cleanenv nm_pipeline.sif <subcommand> [args...]
+  apptainer run --cleanenv voxnorm.sif <subcommand> [args...]
 
 --cleanenv keeps your shell's environment (e.g. a host module system's
 PYTHONPATH) from leaking into the container and shadowing its
@@ -117,12 +117,12 @@ Subcommands:
   versions                    print VERSIONS.md
 
 Bind your data in, e.g.:
-  apptainer run --cleanenv -B /data:/data nm_pipeline.sif anat --id S01 ... --out /data/out
+  apptainer run --cleanenv -B /data:/data voxnorm.sif anat --id S01 ... --out /data/out
 
 combat and normative read their priors from the priors image, mounted at
 /opt/nm_priors:
   apptainer run --cleanenv -B /data:/data -B nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    nm_pipeline.sif normative ...
+    voxnorm.sif normative ...
 To use other priors, bind them and set NM_COMBAT_PRIORS_DIR / NM_NM_PRIORS_DIR
 with --env.
 
@@ -135,5 +135,5 @@ nm_0 on the host for those subjects, or supply a reverse-PE scan and use
 the fully containerized topup route. See external/README_SYNB0.md.
 USAGE
             ;;
-        *) echo "nm_pipeline: unknown subcommand '${cmd}' (try: help)" >&2; exit 1 ;;
+        *) echo "VoxNorm: unknown subcommand '${cmd}' (try: help)" >&2; exit 1 ;;
     esac

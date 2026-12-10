@@ -1,5 +1,14 @@
 # Naming
 
+## The `nm` prefix
+
+Names inside VoxNorm start with `nm` (normative modelling): the entry
+points (`nm_*.sh`), the configuration variables (`NM_*`), the model store
+format (`nmzarr`) and the priors image (`nm_priors.sqfs`). The repository
+and the code image use the project name: `voxnorm`, `voxnorm.sif`.
+
+## Keys
+
 Every pipeline has one short name, its *key*. The key names the scripts
 folder, the results folder, the QC folder and the log folder of that
 pipeline. The first letter of the key starts every stage id.

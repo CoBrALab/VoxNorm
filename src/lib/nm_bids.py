@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nm_bids.py — the one place nm_pipeline's BIDS input rules live.
+"""nm_bids.py — the one place VoxNorm's BIDS input rules live.
 
 Called by src/lib/lib_bids.sh (stages 0 and 1) and by
 src/matrices/list_inputs.sh (the input lister), so the
@@ -29,7 +29,7 @@ Rules (docs/howto/bids.md is the user-facing statement of these):
     is the main series; fmap/ is then not read. One series -> topup with the
     fmap/*_epi whose IntendedFor names it and whose PhaseEncodingDirection is
     opposite (a b0-only reverse scan, no bval/bvec), or synb0 when there is
-    none. Anything else is an error: nm_pipeline never guesses between runs.
+    none. Anything else is an error: VoxNorm never guesses between runs.
   - Sidecar metadata follows the BIDS inheritance principle: JSON files from
     the dataset root down to the image's own folder whose entities are a
     subset of the image's, deeper overriding shallower. bval/bvec take the
@@ -284,7 +284,7 @@ def select_dwi(bids, sub, ses):
             return dict(dwi=main, dwi_rev=rev, route="topup", notes=notes)
         return dict(dwi=main, dwi_rev="", route="synb0", notes=notes)
     if images(os.path.join(d, "fmap"), "epi"):
-        notes.append("fmap/ EPI files are ignored; nm_pipeline takes the reverse scan from the dwi/ pair")
+        notes.append("fmap/ EPI files are ignored; VoxNorm takes the reverse scan from the dwi/ pair")
     if len(cands) > 2:
         raise BidsError(f"{len(cands)} DWI series in {rel(d)} ({names}); {override}")
 

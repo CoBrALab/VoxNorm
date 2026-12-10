@@ -34,7 +34,7 @@ bin/nm_1_anat.sh --id <ID> --timepoint <TP> --out results/ \
   [--force]
 ```
 
-`--id` and `--timepoint` are opaque strings; nm_pipeline makes no assumption
+`--id` and `--timepoint` are opaque strings; VoxNorm makes no assumption
 about how your cohort codes subjects or visits.
 
 ## Without diffusion data (T1 only)

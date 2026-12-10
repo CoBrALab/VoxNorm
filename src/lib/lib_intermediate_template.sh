@@ -116,7 +116,7 @@ d = {}
 for kv in sys.argv[2:]:
     k, _, v = kv.partition("=")
     d[k] = v if v != "" else None
-d["GeneratedBy"] = [{"Name": "nm_pipeline", "Version": d.pop("ProcNmVersion"), "CodeCommit": d.pop("ProcNmCommit")}]
+d["GeneratedBy"] = [{"Name": "VoxNorm", "Version": d.pop("ProcNmVersion"), "CodeCommit": d.pop("ProcNmCommit")}]
 with open(sys.argv[1], "w") as f:
     json.dump(d, f, indent=2)
     f.write("\n")
@@ -267,7 +267,7 @@ nm_build_intermediate_template() {
   fi
   nm_intermediate_template__write_json "${json}" \
     "Name=${name}" \
-    "Description=Intermediate registration template for nm_pipeline, registered to the UK Biobank T1 template" \
+    "Description=Intermediate registration template for VoxNorm, registered to the UK Biobank T1 template" \
     "SourceT1w=$(realpath -- "${t1}")" \
     "SourceT1wSha256=${t1_sha}" \
     "SourceMask=${mask_path}" \

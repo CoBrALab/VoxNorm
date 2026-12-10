@@ -12,7 +12,7 @@ You need:
   The pipeline venv `env/.venv` has them.
 - The archive directory, for example `data/priors/models_zip/`.
 - The NIfTI mask that the marker matrices were built with, and its voxel-index
-  table. For nm_pipeline these are `templates/tissue/Mask_2mm_dil2.nii.gz` and
+  table. For VoxNorm these are `templates/tissue/Mask_2mm_dil2.nii.gz` and
   `templates/UKB/mask_2mm_voxel_index.parquet`.
 
 The converter checks that the table lists exactly the voxels of the mask. It

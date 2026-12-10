@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib_common.sh — shared bash helpers sourced by nm_pipeline's stage scripts.
+# lib_common.sh — shared bash helpers sourced by VoxNorm's stage scripts.
 #
 # Not meant to be executed directly. Source it after `set -uo pipefail` /
 # `set -eE -o functrace` are already active in the calling script:
@@ -139,7 +139,7 @@ nm_fsl_input() {
 # work on its outputs that must use the same numpy (a01's posterior sums).
 #
 # On the host that is the apptainer image NM_SYNTHSEG_SIMG, with <bind_dir>
-# bound in. Inside the nm_pipeline container apptainer cannot nest, so the
+# bound in. Inside the VoxNorm container apptainer cannot nest, so the
 # image's own mri_synthseg script, models and package pins are installed
 # natively (container/nm_base.def): mri_synthseg is on PATH and python3 is
 # NM_SYNTHSEG_PYTHON. Same script, same models, same numpy/TensorFlow.
@@ -165,7 +165,7 @@ nm_synthseg_exec() {
 #
 # On the host that is the apptainer image NM_GREEDY_SIMG (ITK-SNAP 4.4.0,
 # Greedy 1.3.0-alpha). The directory of every argument that is a path is bound
-# in, by its real path. Inside the nm_pipeline container apptainer cannot nest,
+# in, by its real path. Inside the VoxNorm container apptainer cannot nest,
 # so greedy must be on PATH.
 #
 # Usage: nm_greedy [greedy args...]
@@ -327,7 +327,7 @@ nm_require_matrix_build() {
 #
 # The terminal (or SLURM's --output/--error files) shows only the pipeline's
 # own messages; everything the wrapped tools print goes to a log file (see
-# nm_run_logged below). To make that work, the first nm_pipeline script in a
+# nm_run_logged below). To make that work, the first VoxNorm script in a
 # process tree dups its stdout/stderr onto two "console" fds and exports
 # their numbers. Child scripts inherit both the fds and the variables, so a
 # stage script whose stdout has been pointed at a log can still reach the

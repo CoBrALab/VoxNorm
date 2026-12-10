@@ -1,10 +1,10 @@
-# nm_pipeline container
+# VoxNorm container
 
-Two Apptainer files that run nm_pipeline with no other software installed:
+Two Apptainer files that run VoxNorm with no other software installed:
 
 | file | contains | made by |
 |---|---|---|
-| `nm_pipeline.sif` | every tool the pipeline calls, its Python environments and its code | `build.sh base`, then `build.sh thin` |
+| `voxnorm.sif` | every tool the pipeline calls, its Python environments and its code | `build.sh base`, then `build.sh thin` |
 | `nm_priors.sqfs` | the ComBat priors and the pretrained normative models | `build.sh priors` |
 
 > **Step 0 has not been run in the container yet.** Steps 1 to 4 match a
@@ -15,7 +15,7 @@ Two Apptainer files that run nm_pipeline with no other software installed:
 | layer | file | contains | rebuild when |
 |---|---|---|---|
 | base | `nm_base.def` | ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg, and two Python environments | a tool version or an `env/requirements_*.txt` file changes |
-| thin | `nm_pipeline.def` | `bin/`, `src/`, `templates/` | the code changes |
+| thin | `voxnorm.def` | `bin/`, `src/`, `templates/` | the code changes |
 
 The base is built in two stages. The first stage downloads and installs. The
 final image copies only `/opt` out of it, so download tools and package
@@ -57,16 +57,16 @@ and `APPTAINER_CACHEDIR` are set.
 ## Run
 
 ```bash
-apptainer run --cleanenv -B /data:/data container/nm_pipeline.sif anat \
+apptainer run --cleanenv -B /data:/data container/voxnorm.sif anat \
     --id S01 --timepoint tp1 --out /data/out \
     --t1 /data/S01/t1.nii.gz --fa /data/S01/dti_FA.nii.gz
 
 apptainer run --cleanenv -B /data:/data \
     -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    container/nm_pipeline.sif normative --mode extend ...
+    container/voxnorm.sif normative --mode extend ...
 
-apptainer run --cleanenv container/nm_pipeline.sif preflight --all --versions
-apptainer run --cleanenv container/nm_pipeline.sif help
+apptainer run --cleanenv container/voxnorm.sif preflight --all --versions
+apptainer run --cleanenv container/voxnorm.sif help
 ```
 
 Always pass `--cleanenv`. Apptainer passes the host environment into the
@@ -83,12 +83,12 @@ The image is read-only. Python packages write their caches to
 | path | what |
 |---|---|
 | `/opt/ants/bin` | ANTs 2.6.2: only the binaries the dependency manifest lists |
-| `/opt/fsl` | FSL 6.0.7.7: only the packages behind the tools nm_pipeline calls (bet, dtifit, eddy, eddy_quad, topup, the `fsl*` image tools) |
+| `/opt/fsl` | FSL 6.0.7.7: only the packages behind the tools VoxNorm calls (bet, dtifit, eddy, eddy_quad, topup, the `fsl*` image tools) |
 | `/opt/greedy/bin` | Greedy 1.3.0-alpha |
 | `/opt/synthseg`, `/opt/synthstrip` | the scripts and models copied out by `build.sh` |
 | `/opt/venvs/pipeline` | Python 3.12, `env/requirements_pipeline.txt`: every pipeline step |
 | `/opt/venvs/seg` | Python 3.10, `env/requirements_seg.txt`: SynthSeg and SynthStrip |
-| `/opt/nm_pipeline` | `bin/`, `src/`, `templates/` |
+| `/opt/voxnorm` | `bin/`, `src/`, `templates/` |
 
 SynthSeg, SynthStrip and Greedy run natively, because one container cannot
 run another without privileges. They use the same scripts, models and

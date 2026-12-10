@@ -67,7 +67,7 @@ def write(path, text):
 
 def test_chunk_arithmetic():
     print("\nchunk arithmetic")
-    # nm_pipeline's real geometry: 304,327 voxels at chunk size 10,000.
+    # VoxNorm's real geometry: 304,327 voxels at chunk size 10,000.
     n_vox, size = 304327, 10000
     chunks = n1.required_chunks(n_vox, size)
     check("31 chunks for 304327 voxels", chunks == list(range(31)), str(chunks[:3]))

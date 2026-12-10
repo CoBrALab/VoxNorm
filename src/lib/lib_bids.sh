@@ -226,10 +226,10 @@ nm_bids_write_derivative_description() {
   python3 -I -c '
 import json, sys
 json.dump({
-    "Name": "nm_pipeline derivatives",
+    "Name": "VoxNorm derivatives",
     "BIDSVersion": "1.10.0",
     "DatasetType": "derivative",
-    "GeneratedBy": [{"Name": "nm_pipeline", "Version": sys.argv[1]}],
+    "GeneratedBy": [{"Name": "VoxNorm", "Version": sys.argv[1]}],
     "SourceDatasets": [{"URL": "file://" + sys.argv[2]}],
 }, sys.stdout, indent=2)
 print()' "$(nm_version)" "${bids}" > "${tmp}"

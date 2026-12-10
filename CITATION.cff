@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use nm_pipeline, please cite it as below."
-title: "nm_pipeline"
+message: "If you use VoxNorm, please cite it as below."
+title: "VoxNorm"
 abstract: >-
   Scores a cohort's brain MRI against voxel-wise normative models trained on
   UK Biobank: preprocesses T1 and diffusion scans the way the training data
@@ -11,9 +11,9 @@ authors:
   - family-names: "Parent"
     given-names: "Olivier"
     affiliation: "McGill University, Montreal, Canada"
-repository-code: "https://github.com/CoBrALab/nm_pipeline"
+repository-code: "https://github.com/CoBrALab/VoxNorm"
 license: GPL-3.0-only
-version: "0.1.0"
+version: "0.1.1"
 date-released: "2026-12-10"
 keywords:
   - neuroimaging

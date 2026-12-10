@@ -1,6 +1,6 @@
 # How to review a run's QC
 
-nm_pipeline writes quality-check records and a provenance record for every step 0
+VoxNorm writes quality-check records and a provenance record for every step 0
 and step 1 run. This guide shows what to look at after a run, in what order,
 and what to do about a bad row. The check inventory and status meanings are
 in [Quality checks](../reference/quality-checks.md); why the system is

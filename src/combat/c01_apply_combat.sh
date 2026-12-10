@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # c01_apply_combat.sh — thin wrapper around c01_apply_combat.py that loops
-# over a list of markers and fills in nm_pipeline's default paths. Called by
+# over a list of markers and fills in VoxNorm's default paths. Called by
 # bin/nm_3_combat.sh, or run directly (e.g. one marker per cluster job).
 #
 # Usage: c01_apply_combat.sh --demographics PATH [--mode fit|apply] [--marker NAME ...] [options]

@@ -215,7 +215,7 @@ def make_synthetic(seed=0, n_subj=50, n_vox=200, chunk_size=100):
         if keep.size > 1:
             Y[keep[1:], j] = np.nan  # leave just 1 HC "C" subject at this voxel
 
-    # A sprinkling of missing data (zeros, nm_pipeline's out-of-brain convention).
+    # A sprinkling of missing data (zeros, VoxNorm's out-of-brain convention).
     zero_frac = 0.03
     zero_mask = rng.random((n_subj, n_vox)) < zero_frac
     Y[zero_mask] = 0.0

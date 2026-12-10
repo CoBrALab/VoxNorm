@@ -13,7 +13,7 @@ bin/nm_0_dwi.sh --bids bids/ --id <sub> --timepoint <ses> --out results/ \
   [--no-rev] [--nthreads 16] [--force]
 ```
 
-With a BIDS dataset, this is the whole command. nm_pipeline reads the DWI
+With a BIDS dataset, this is the whole command. VoxNorm reads the DWI
 series, gradient tables, phase-encoding directions, readout times, the
 reverse series and, if needed, the T1 from the dataset
 ([BIDS input rules](../reference/bids.md)). Output goes to
@@ -22,7 +22,7 @@ dataset.
 
 Full option list: [nm_0_dwi.sh](../reference/cli/nm_0_dwi.md).
 
-nm_pipeline reads the inputs where they are and does not copy them. It records
+VoxNorm reads the inputs where they are and does not copy them. It records
 each input's path, size and checksum in the session's `logs/inputs.tsv`. If
 a later run gets a different file for the same input, it stops and asks for
 `--force`.
@@ -39,7 +39,7 @@ phase-encoding direction, or a b0-only `fmap/*_epi` fieldmap whose
 `IntendedFor` names the DWI series (see [BIDS input rules](../reference/bids.md)).
 `--no-rev` ignores it and forces SynB0. In flag
 mode, the route is `topup` when you give `--dwi-rev`, and SynB0 otherwise. The run
-announces which route it took. The SynB0 route is refused inside the nm_pipeline
+announces which route it took. The SynB0 route is refused inside the VoxNorm
 container; run those subjects on the host. Why `topup` is preferred:
 [DWI distortion correction](../explanation/dwi-distortion-correction.md).
 

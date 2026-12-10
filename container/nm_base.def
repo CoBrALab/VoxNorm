@@ -1,6 +1,6 @@
 # nm_base.def — the heavy layer: every tool and Python environment
-# nm_pipeline needs, and none of its own code. Rebuilt when a tool version or
-# a requirements file changes. The thin layer (nm_pipeline.def) adds the code.
+# VoxNorm needs, and none of its own code. Rebuilt when a tool version or
+# a requirements file changes. The thin layer (voxnorm.def) adds the code.
 #
 # Build:  container/build.sh base
 #
@@ -63,7 +63,7 @@ Stage: build
         find "${ants_bin}/../lib" -maxdepth 1 -name '*.so*' -exec cp -a {} /opt/ants/lib/ \;
     fi
 
-    # --- FSL 6.0.7.7: only the packages behind the tools nm_pipeline calls --
+    # --- FSL 6.0.7.7: only the packages behind the tools VoxNorm calls --
     # Versions from the FSL 6.0.7.7 release manifest (fsl-6.0.7.7_linux-64.yml).
     #   fsl-avwutils   fslmaths fslmerge fslreorient2std fslroi fslselectvols fslval
     #   fsl-bet2       bet          fsl-fdt     dtifit
@@ -133,8 +133,8 @@ Stage: final
     _synthstrip                                 /opt/synthstrip
 
 %labels
-    org.opencontainers.image.title        nm_pipeline-base
-    org.opencontainers.image.description  External dependencies for nm_pipeline
+    org.opencontainers.image.title        voxnorm-base
+    org.opencontainers.image.description  External dependencies for VoxNorm
     ants                                  2.6.2
     fsl                                   6.0.7.7 (subset)
     greedy                                1.3.0-alpha (ITK-SNAP 4.4.0)
@@ -213,5 +213,5 @@ Stage: final
     for b in fslsplit select_dwi_vols slicer; do
       test -x "/opt/fsl/bin/${b}" || { echo "FATAL: ${b} missing (eddy_quad needs it)"; exit 1; }
     done
-    echo "nm_pipeline base image: all required tools resolve."
+    echo "VoxNorm base image: all required tools resolve."
     '

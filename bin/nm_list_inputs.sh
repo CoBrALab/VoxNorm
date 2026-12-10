@@ -4,7 +4,7 @@
 # of raw MRI inputs and reports, per (id, timepoint), which required files
 # exist and whether nm_0_dwi.sh / nm_1_anat.sh could
 # run for it. Run this BEFORE either of those, against your own cohort
-# directory -- it never writes to results/ or any other nm_pipeline output.
+# directory -- it never writes to results/ or any other VoxNorm output.
 # Its joblists leave out sessions already finished in --results, unless
 # --force is given.
 #

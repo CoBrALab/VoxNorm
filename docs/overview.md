@@ -1,6 +1,6 @@
 # Overview
 
-nm_pipeline brings a new cohort into exactly the space and preprocessing that a set
+VoxNorm brings a new cohort into exactly the space and preprocessing that a set
 of voxel-wise normative models were trained under. Those models were fit on UK
 Biobank data; the point of every stage here is to make your subjects comparable
 to that reference, then score them against it.
@@ -45,7 +45,7 @@ everything. Each rule and its trade-off:
 
 ## Environments
 
-nm_pipeline runs inside an Apptainer container, or anywhere you put the tools
+VoxNorm runs inside an Apptainer container, or anywhere you put the tools
 on `PATH`; each entry point detects which one it is in. The modes and their variables are in
 [Configuration](reference/configuration.md#environment) and the setup steps in
 [Installation](installation.md).

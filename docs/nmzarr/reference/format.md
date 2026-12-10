@@ -55,7 +55,7 @@ the file is correct and this page has a bug.
 
 Every per-voxel array has `voxel` as its first axis, with length `n_vox`.
 
-- Flat voxel `j` is column `j` of the nm_pipeline marker matrices, so column
+- Flat voxel `j` is column `j` of the VoxNorm marker matrices, so column
   `j` of a matrix and row `j` of an nmzarr array refer to the same voxel.
 - `ijk[j]` is the grid index of flat voxel `j` in `mask`. It is row `j` of the
   voxel-index table (`templates/UKB/mask_2mm_voxel_index.parquet`).
@@ -86,7 +86,7 @@ array.
 | `source_ptk_version` | string | PCNtoolkit version recorded in the source models |
 | `source_models_dir` | string | Name of the source archive directory |
 | `source_zips` | object | Archive file name → SHA-256 |
-| `converter_git_commit` | string or null | nm_pipeline commit of the converter |
+| `converter_git_commit` | string or null | VoxNorm commit of the converter |
 | `created` | string | UTC creation time, ISO 8601 |
 | `training_chunk` | int | Voxels per source archive at training time (provenance only) |
 | `chunk_voxels` | int | Inner chunk length along the voxel axis |

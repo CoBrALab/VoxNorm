@@ -191,7 +191,7 @@ Print usage and exit.
   directions skips NODDI. Each is a
   `WARN` row in `qc/dwi/checks.tsv`. (The no-b0 case is the clean stop
   under Exit status.)
-- **Container:** the SynB0 route is refused inside the nm_pipeline container.
+- **Container:** the SynB0 route is refused inside the VoxNorm container.
 
 ## Worker flags
 

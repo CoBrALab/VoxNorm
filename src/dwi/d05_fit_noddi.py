@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""d05_fit_noddi.py — NODDI fit via AMICO, producing nm_pipeline's ICVF/ISOVF/OD markers.
+"""d05_fit_noddi.py — NODDI fit via AMICO, producing VoxNorm's ICVF/ISOVF/OD markers.
 
 Expects <study_path>/<subject>/ to already contain the shell-subsetted
 dwi.nii.gz and its mask.nii.gz, matching the bval/bvec passed in.
@@ -13,7 +13,7 @@ import sys
 
 import amico
 
-# AMICO output name -> nm_pipeline marker name. AMICO renamed these between
+# AMICO output name -> VoxNorm marker name. AMICO renamed these between
 # versions (fit_ICVF/fit_OD/fit_ISOVF became fit_NDI/fit_ODI/fit_FWF), so
 # accept either spelling rather than pinning a version.
 MARKER_CANDIDATES = {
@@ -24,7 +24,7 @@ MARKER_CANDIDATES = {
 
 
 def collect_results(output_path):
-    """Rename AMICO's outputs to nm_pipeline's marker stubs."""
+    """Rename AMICO's outputs to VoxNorm's marker stubs."""
     available = os.listdir(output_path)
 
     for marker, candidates in MARKER_CANDIDATES.items():

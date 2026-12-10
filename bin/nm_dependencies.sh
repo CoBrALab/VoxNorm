@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nm_dependencies.sh — the single declarative manifest of everything
-# nm_pipeline needs from outside itself.
+# VoxNorm needs from outside itself.
 #
 # Not meant to be executed. Source it, then use the accessors at the bottom.
 #
@@ -165,17 +165,17 @@ NM_DEPS=(
 
 # --- Data files ------------------------------------------------------------
 # Every NM_* template path, checked before any stage starts.
-"NM_UKB_T1|datafile|nm_pipeline|-|-|a03,a05,a06,prep_it|required|templates/UKB/UKB_template_T1.nii.gz"
-"NM_UKB_T1_2MM|datafile|nm_pipeline|-|-|a04,a05,a06|required|templates/UKB/UKB_template_T1_2mm.nii.gz"
-"NM_UKB_FA|datafile|nm_pipeline|-|-|a03,a06,prep_it|required|templates/UKB/UKB_template_FA.nii.gz"
-"NM_UKB_MASK|datafile|nm_pipeline|-|-|a03,a04,a06,prep_it|required|templates/UKB/UKB_template_mask.nii.gz"
-"NM_UKB_MASK_NO_CSF_VENT|datafile|nm_pipeline|-|-|a04|required|templates/UKB/UKB_template_mask_no_csf_vent.nii.gz"
-"NM_UKB_SYNTHSEG_LABELS|datafile|nm_pipeline|-|-|a06|required|templates/UKB/UKB_template_synthseg_labels.nii.gz; SynthSeg of the UKB T1 template"
-"NM_MNI_T1|datafile|nm_pipeline|-|-|a01,a06|required|templates/MNI_ICBM152/mni_icbm152_t1_tal_nlin_sym_09c.nii.gz"
-"NM_MNI_MASK|datafile|nm_pipeline|-|-|a01,a06|required|templates/MNI_ICBM152/mni_icbm152_t1_tal_nlin_sym_09c_mask.nii.gz"
-"NM_MASK_2MM|datafile|nm_pipeline|-|-|a04,a05,a06|required|templates/tissue/Mask_2mm.nii.gz; also the stage-a05 Dice target"
-"NM_MASK_2MM_DIL2|datafile|nm_pipeline|-|-|m03,n02,n03|required|templates/tissue/Mask_2mm_dil2.nii.gz"
-"NM_MASK_2MM_VOXEL_INDEX|datafile|nm_pipeline|-|-|m03,n02,n03|required|templates/UKB/mask_2mm_voxel_index.parquet; matrix column -> NIfTI voxel"
+"NM_UKB_T1|datafile|VoxNorm|-|-|a03,a05,a06,prep_it|required|templates/UKB/UKB_template_T1.nii.gz"
+"NM_UKB_T1_2MM|datafile|VoxNorm|-|-|a04,a05,a06|required|templates/UKB/UKB_template_T1_2mm.nii.gz"
+"NM_UKB_FA|datafile|VoxNorm|-|-|a03,a06,prep_it|required|templates/UKB/UKB_template_FA.nii.gz"
+"NM_UKB_MASK|datafile|VoxNorm|-|-|a03,a04,a06,prep_it|required|templates/UKB/UKB_template_mask.nii.gz"
+"NM_UKB_MASK_NO_CSF_VENT|datafile|VoxNorm|-|-|a04|required|templates/UKB/UKB_template_mask_no_csf_vent.nii.gz"
+"NM_UKB_SYNTHSEG_LABELS|datafile|VoxNorm|-|-|a06|required|templates/UKB/UKB_template_synthseg_labels.nii.gz; SynthSeg of the UKB T1 template"
+"NM_MNI_T1|datafile|VoxNorm|-|-|a01,a06|required|templates/MNI_ICBM152/mni_icbm152_t1_tal_nlin_sym_09c.nii.gz"
+"NM_MNI_MASK|datafile|VoxNorm|-|-|a01,a06|required|templates/MNI_ICBM152/mni_icbm152_t1_tal_nlin_sym_09c_mask.nii.gz"
+"NM_MASK_2MM|datafile|VoxNorm|-|-|a04,a05,a06|required|templates/tissue/Mask_2mm.nii.gz; also the stage-a05 Dice target"
+"NM_MASK_2MM_DIL2|datafile|VoxNorm|-|-|m03,n02,n03|required|templates/tissue/Mask_2mm_dil2.nii.gz"
+"NM_MASK_2MM_VOXEL_INDEX|datafile|VoxNorm|-|-|m03,n02,n03|required|templates/UKB/mask_2mm_voxel_index.parquet; matrix column -> NIfTI voxel"
 "NM_COMBAT_PRIORS_DIR|datafile|external|-|-|c01|optional|combat_priors/; 279 UKB ComBat prior JSONs (298 MB), not vendored -- bind-mount/copy in yourself, see docs/installation.md; optional like NM_SYNB0_SIF/NM_FS_LICENSE below so 'preflight --all' still passes at container build time, when it can't be mounted yet -- nm_3_combat.sh's own preflight call still catches it missing at actual run time"
 "NM_NM_PRIORS_DIR|datafile|external|-|-|n01|optional|pretrained UKB BLR normative models, one nmzarr store (format 0.3, a .zarr folder, ~0.75 GB per marker), not vendored -- copy/bind-mount your own, see docs/installation.md; optional for the same reason as NM_COMBAT_PRIORS_DIR above (a container build-time 'preflight --all' cannot see a not-yet-mounted external asset) -- nm_4_normative.sh checks it explicitly at run time"
 "b02b0.cnf|datafile|FSL|6.0.7.7|-|d02|required|\$FSLDIR/etc/flirtsch/b02b0.cnf; topup config"

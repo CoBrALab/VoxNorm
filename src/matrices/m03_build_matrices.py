@@ -24,7 +24,7 @@ Steps:
      measure, 1/0 for present/missing.
   2. Fail now if a tissue map is missing: every finished step-1 session has
      both. A missing marker map becomes a row of zeros, with a WARNING:
-     zero means missing throughout nm_pipeline (c01_apply_combat.py and
+     zero means missing throughout VoxNorm (c01_apply_combat.py and
      n01_transfer_models.py treat exact zeros as no data).
   3. Build the matrices, one worker process per matrix (--cores at a time).
      A matrix that already exists is skipped unless --force.

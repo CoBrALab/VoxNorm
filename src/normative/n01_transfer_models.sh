@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # n01_transfer_models.sh — thin wrapper around n01_transfer_models.py that loops
-# over a list of markers and fills in nm_pipeline's default paths. Called by
+# over a list of markers and fills in VoxNorm's default paths. Called by
 # bin/nm_4_normative.sh, or run directly for standalone/manual use
 # (e.g. one marker at a time on a cluster — hand a joblist of these commands
 # to qbatch yourself; this script never submits jobs, same as every other
-# nm_pipeline entry point).
+# VoxNorm entry point).
 #
 # Usage: n01_transfer_models.sh --demographics PATH [--marker NAME ...] [options]
 #

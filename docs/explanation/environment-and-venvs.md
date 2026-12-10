@@ -1,6 +1,6 @@
 # Environments, venvs and versions
 
-How nm_pipeline is installed: one setup step behind every entry point, one
+How VoxNorm is installed: one setup step behind every entry point, one
 Python environment for the pipeline (plus one for segmentation in the
 container), and a set of version pins. The
 commands are in [Installation](../installation.md). The pins are in

@@ -95,7 +95,7 @@ QC images share.
 
 The Python worker d05 runs inside the DWI environment. Accepts both older
 and newer AMICO output names (`fit_ICVF`/`fit_NDI`, `fit_OD`/`fit_ODI`,
-`fit_ISOVF`/`fit_FWF`) and renames them to nm_pipeline's marker stubs. Runs
+`fit_ISOVF`/`fit_FWF`) and renames them to VoxNorm's marker stubs. Runs
 single-threaded on purpose. Exits with the usage line on a wrong argument
 count.
 ```

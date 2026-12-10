@@ -1,6 +1,8 @@
-# nm_pipeline
+# VoxNorm
 
-nm_pipeline scores a new cohort's brain MRI against voxel-wise normative
+**Voxel-wise normative modelling of brain MRI.**
+
+VoxNorm scores a new cohort's brain MRI against voxel-wise normative
 models trained on UK Biobank. It takes T1 and diffusion scans, processes them
 the way the UK Biobank training data was processed, maps them into the UK
 Biobank template space, and gives each voxel of each scan a z-score: how far
@@ -32,7 +34,7 @@ checks for each session, and can resume an interrupted run.
 
 ## Install and run
 
-nm_pipeline runs in an Apptainer container or on a host with ANTs, FSL,
+VoxNorm runs in an Apptainer container or on a host with ANTs, FSL,
 SynthStrip, SynthSeg, Greedy and one Python environment. See
 [Installation](docs/installation.md) and the [Quickstart](docs/quickstart.md).
 
@@ -61,7 +63,7 @@ sphinx-build -b html docs docs/_build/html
 
 Copyright (C) 2026 Olivier Parent, McGill University, Montreal, Canada.
 
-nm_pipeline is free software, released under the GNU General Public License,
+VoxNorm is free software, released under the GNU General Public License,
 version 3 only (GPL-3.0-only). See [`LICENSE`](LICENSE).
 
 The external tools and assets it uses (ANTs, FSL, SynthSeg, SynthStrip,

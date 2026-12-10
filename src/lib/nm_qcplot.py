@@ -1,4 +1,4 @@
-"""Shared pieces for nm_pipeline's QC figures: matrix columns as brain
+"""Shared pieces for VoxNorm's QC figures: matrix columns as brain
 volumes, brain slices, ridge densities and percentage bars, in one style.
 
 Used by src/normative/n03_qc_figures.py and src/combat/c01_apply_combat.py.

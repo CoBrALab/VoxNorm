@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# d05_fit_noddi.sh — NODDI fit, producing nm_pipeline's ICVF/ISOVF/OD markers.
+# d05_fit_noddi.sh — NODDI fit, producing VoxNorm's ICVF/ISOVF/OD markers.
 #
 # It fits the b0s plus the shells UK Biobank's NODDI used: for each b-value
 # in NM_DWI_NODDI_SHELLS (default 1000,2000), the detected shell nearest

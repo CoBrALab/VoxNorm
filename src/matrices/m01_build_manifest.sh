@@ -6,14 +6,14 @@
 #
 # This is a convenience only. The manifest format is deliberately trivial —
 # a headerless, tab-separated (id, timepoint, dir) file — so users whose
-# processed output doesn't follow nm_pipeline's own results/<id>/<timepoint>/
+# processed output doesn't follow VoxNorm's own results/<id>/<timepoint>/
 # layout can hand-write or generate their own manifest in the same format
 # and skip this script entirely. Nothing downstream cares how the manifest
 # was produced.
 #
 # Usage: m01_build_manifest.sh [results_root] > manifest.tsv
 #
-#   results_root defaults to nm_pipeline's own results/ directory
+#   results_root defaults to VoxNorm's own results/ directory
 #   (NM_RESULTS_DIR). Must contain exactly two levels of subdirectory:
 #   <results_root>/<id>/<timepoint>/anat/maps_ukb_space/maps_UKB_*.nii.gz
 #   (the layout src/lib/lib_paths.sh defines). The manifest's own `dir`

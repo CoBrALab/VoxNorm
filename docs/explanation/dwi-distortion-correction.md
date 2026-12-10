@@ -33,14 +33,14 @@ The explicit source depends on the input mode:
   a BIDS dataset, this field is the explicit statement. The specification
   defines it on the image's voxel axes: `j-` means "along the second voxel
   axis, negative". That is the vector FSL's `acqparams.txt` needs, so a fixed
-  table translates it, with no guess about orientation. nm_pipeline refuses a
+  table translates it, with no guess about orientation. VoxNorm refuses a
   series whose sidecar lacks the field, or gives only a `PhaseEncodingAxis`
   without a sign (some Siemens exports do this). It also refuses two series
   that share a direction. An explicit `--pe-dir` overrides the sidecar.
 - **Flag mode** reads only `--pe-dir` and `--pe-dir-rev`. A sidecar next to
   an arbitrary file gives no such guarantee: on the development data, the
   `BidsGuess` field from dcm2niix gave the forward and reverse series the
-  same label. nm_pipeline reads a sidecar passed with `--json` only to warn you
+  same label. VoxNorm reads a sidecar passed with `--json` only to warn you
   when it disagrees with the flag.
 
 BIDS mode reads `PhaseEncodingDirection` and never `BidsGuess`. They are
@@ -67,7 +67,7 @@ wrong value cancels and the correction stays correct. FSL's own
 [topup FAQ](https://fsl.fmrib.ox.ac.uk/fsl/docs/diffusion/topup/FAQ/index.html)
 recommends "some arbitrary but reasonable value" when the true one is
 unavailable and the output only feeds `eddy`. MRtrix3's `dwifslpreproc` takes
-the same position with a default of 0.1 s. nm_pipeline defaults to 0.06325 s, the
+the same position with a default of 0.1 s. VoxNorm defaults to 0.06325 s, the
 UK Biobank value.
 
 What matters is the **ratio** between the two `acqparams.txt` rows. That is
@@ -77,7 +77,7 @@ flag only earns an override on a genuinely asymmetric acquisition.
 
 :::{note}
 The one case where the true value matters is exporting
-`topup_fieldcoef.nii.gz` to other software as an Hz fieldmap. nm_pipeline only
+`topup_fieldcoef.nii.gz` to other software as an Hz fieldmap. VoxNorm only
 ever feeds it to `eddy`. If you care about the fieldmap, pass the real numbers. The
 sidecar field is `TotalReadoutTime` in seconds. Where absent, it is
 `EffectiveEchoSpacing × (ReconMatrixPE − 1)`.
@@ -90,4 +90,4 @@ Other pipelines make the same fork differently:
 | PreQual | mandatory per-image input in a config file; no default |
 | MRtrix3 `dwifslpreproc` | optional, defaults to 0.1 s |
 | QSIPrep / fMRIPrep | metadata cascade, then an optional fallback, else a hard error |
-| nm_pipeline | BIDS mode: `TotalReadoutTime`, else 0.06325 s with a warning. Flag mode: optional, defaults to 0.06325 s |
+| VoxNorm | BIDS mode: `TotalReadoutTime`, else 0.06325 s with a warning. Flag mode: optional, defaults to 0.06325 s |

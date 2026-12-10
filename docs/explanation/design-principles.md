@@ -1,6 +1,6 @@
 # Design principles
 
-This page explains why nm_pipeline is shaped the way it is. Each rule below trades
+This page explains why VoxNorm is shaped the way it is. Each rule below trades
 something away on purpose; the trade-off is stated with the rule. The
 step-by-step behaviour lives in the [user guide](../howto/dwi-reconstruction.md),
 the option facts in the [reference](../reference/index.md).
@@ -8,7 +8,7 @@ the option facts in the [reference](../reference/index.md).
 ## BIDS in, flags underneath, not a BIDS app
 
 The default input is a BIDS dataset: `--bids DIR --id <sub> --timepoint
-<ses>`, and nm_pipeline finds every input. Most research datasets are already in
+<ses>`, and VoxNorm finds every input. Most research datasets are already in
 BIDS. BIDS also keeps the metadata that matters, above all the
 phase-encoding direction, in a standard place. A user should not have to
 type it again on the command line.
@@ -23,14 +23,14 @@ pipeline under their own names. This is also why step 0 is optional. Every
 flag overrides the dataset, so a session with a missing or wrong sidecar
 field runs without changes to the data.
 
-nm_pipeline is not a full BIDS App. Its outputs keep nm_pipeline's own per-subject
+VoxNorm is not a full BIDS App. Its outputs keep VoxNorm's own per-subject
 layout, with `sub-*/ses-*` folder names and a derivatives
 `dataset_description.json`. Steps 2 to 4 and their manifests read that
-layout, and no other tool reads nm_pipeline's intermediates.
+layout, and no other tool reads VoxNorm's intermediates.
 
 ## One subject per call, no job submission
 
-Steps 0 and 1 process exactly one subject and timepoint. Nothing in nm_pipeline
+Steps 0 and 1 process exactly one subject and timepoint. Nothing in VoxNorm
 submits jobs. Cohorts, schedulers and quotas differ too much for a pipeline to
 guess, so every per-subject step is one command with explicit inputs, and a
 joblist is a text file you can generate, inspect, split and resubmit with
@@ -47,14 +47,14 @@ without `PhaseEncodingDirection`) stops the run and names the flag that
 settles it, rather than picking one.
 
 In flag mode you pass every input. Subject and timepoint identifiers are
-opaque strings you choose, and nm_pipeline never parses them. Images may be
-`.nii` or `.nii.gz` anywhere on disk. nm_pipeline does not find a
+opaque strings you choose, and VoxNorm never parses them. Images may be
+`.nii` or `.nii.gz` anywhere on disk. VoxNorm does not find a
 `.bval`, `.bvec` or reverse series from the `--dwi` filename: a guess that
 picks the wrong file silently costs more than one extra flag.
 
 ## Inputs are read, never copied
 
-nm_pipeline reads every input where it is. The output folder holds only what the
+VoxNorm reads every input where it is. The output folder holds only what the
 pipeline makes. A raw DWI series is often over 100 MB, so a copy per session
 would add hundreds of gigabytes to a large cohort and store nothing new. BIDS
 derivatives work the same way: they refer to their source data and do not

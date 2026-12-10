@@ -91,7 +91,7 @@ A build clears everything in `tpl-<label>/` except `logs/` and the lock file.
 
 | file | content |
 |---|---|
-| `template_description.json` | label, source paths and sha256, mask source, UKB files used, build date, nm_pipeline version |
+| `template_description.json` | label, source paths and sha256, mask source, UKB files used, build date, VoxNorm version |
 | `tpl-<label>_T1w.nii.gz` | the `--t1` image |
 | `tpl-<label>_FA.nii.gz` | UKB FA in template space |
 | `tpl-<label>_desc-brain_mask.nii.gz` | `--mask`, or the UKB mask in template space |

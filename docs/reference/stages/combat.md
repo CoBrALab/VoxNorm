@@ -113,7 +113,7 @@ With `--combine`. Default {envvar}`NM_UKB_T1_2MM`. The background of
 ### Behaviour
 
 - Exact zeros in the input matrix are treated as missing (NaN) before
-  harmonization, matching nm_pipeline's missing-value convention.
+  harmonization, matching VoxNorm's missing-value convention.
 - Voxels with no prior, or whose batch has too few controls at that voxel,
   are left unharmonized and counted in the QC table.
 - The empirical-Bayes hyperparameters are pooled across every voxel in the

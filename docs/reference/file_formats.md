@@ -1,6 +1,6 @@
 # File formats
 
-Every layout, table and matrix nm_pipeline reads or writes. Unless stated
+Every layout, table and matrix VoxNorm reads or writes. Unless stated
 otherwise, files are tab-separated. "Headerless" means the first row is data.
 Where the layout is defined: the per-subject tree is fixed by
 `src/lib/lib_paths.sh` and is **not** configurable — manifests and
@@ -12,7 +12,7 @@ matrices assume it.
 
 A BIDS dataset (`--bids`; what is read from it is listed in
 [BIDS input rules](bids.md)),
-or `.nii` or `.nii.gz` files anywhere on disk, passed by flag. nm_pipeline
+or `.nii` or `.nii.gz` files anywhere on disk, passed by flag. VoxNorm
 reads and writes NIfTI only. Diffusion gradient tables are FSL-format
 `.bval`/`.bvec`, passed explicitly in flag mode.
 
@@ -178,10 +178,10 @@ anat/*_T1w`, `nm_0_dwi.sh output`, or `explicit flag`.
 ### `<OUT>/dataset_description.json`
 
 Written once by the first `--bids` run into an output root, never
-overwritten: `DatasetType` `derivative`, `GeneratedBy` nm_pipeline and its
+overwritten: `DatasetType` `derivative`, `GeneratedBy` VoxNorm and its
 version (`git describe`), and `SourceDatasets` the input dataset's path. It
 marks `<OUT>` as a BIDS derivatives dataset; the per-subject trees inside
-keep nm_pipeline's own layout.
+keep VoxNorm's own layout.
 
 ### `dwi/shells.txt`
 
@@ -209,7 +209,7 @@ line, then the dependency table with columns `name`, `kind`, `provider`,
 
 ### `qc/dwi/eddy.json`
 
-`eddy_quad`'s own JSON. nm_pipeline reads `qc_mot_abs`, `qc_mot_rel` and
+`eddy_quad`'s own JSON. VoxNorm reads `qc_mot_abs`, `qc_mot_rel` and
 `qc_outliers_tot`.
 
 ## QC images
@@ -276,7 +276,7 @@ The footer stores metadata for every column of every row group: about
 40 MB per row group at 304,327 columns. A one-subject matrix is therefore
 about 40 MB.
 
-nm_pipeline reads parquet only. A reader that finds `<name>.tsv` but no
+VoxNorm reads parquet only. A reader that finds `<name>.tsv` but no
 `<name>.parquet` stops and asks you to rebuild the matrix.
 
 `ids_<marker>.txt`, `ids_<marker>_combat.txt`, `ids_probCSF.txt`,

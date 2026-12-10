@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""c01_apply_combat.py — apply a UKB ComBat prior to one nm_pipeline microstructure
+"""c01_apply_combat.py — apply a UKB ComBat prior to one VoxNorm microstructure
 matrix, using the empirical-Bayes ("CB-Predict", Johnson et al. 2007 / Xin et
 al. 2026) estimator.
 
@@ -761,7 +761,7 @@ SIGNED_MARKERS = frozenset({"jacobians_abs", "jacobians_rel"})
 
 
 def check_scale(col_mean, grand_mean, prior_valid, marker):
-    """UKB priors were fit on ses2_<marker>_anlm.tsv. If nm_pipeline's own
+    """UKB priors were fit on ses2_<marker>_anlm.tsv. If VoxNorm's own
     <marker>.parquet is not on that same scale (e.g. the x1000 rescale in
     nm_denoise_times1000, src/lib/lib_common.sh, applied an extra or
     missing time), grand_mean/sigma are meaningless and the harmonized
@@ -1288,7 +1288,7 @@ def write_combined_qc(qc_dir, voxel_index=None, template=None, grid=None):
 
 def build_argparser():
     p = argparse.ArgumentParser(
-        description="Apply a UKB ComBat-EB prior to one nm_pipeline microstructure matrix."
+        description="Apply a UKB ComBat-EB prior to one VoxNorm microstructure matrix."
     )
     p.add_argument("--mode", choices=["fit", "apply"], default="fit",
                    help="fit: estimate the batch effects on the adaptation rows, save "

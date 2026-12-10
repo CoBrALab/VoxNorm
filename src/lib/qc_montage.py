@@ -1,4 +1,4 @@
-"""qc_montage.py — the slice-montage layout shared by nm_pipeline's QC images.
+"""qc_montage.py — the slice-montage layout shared by VoxNorm's QC images.
 
 One row per image, one column per slice: 5 axial, 2 coronal and 2 sagittal
 slices, plus a colour-bar column on the right. The slices are spread across

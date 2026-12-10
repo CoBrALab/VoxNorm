@@ -87,7 +87,7 @@ Stage a01.
 
 One environment for the pipeline, plus a segmentation environment in the
 container. Each `env/requirements_*.txt` pins the whole environment; the
-table lists the packages nm_pipeline imports. Build them as described in
+table lists the packages VoxNorm imports. Build them as described in
 [Installation](../installation.md#python-environment).
 
 | environment | Python | package | pinned |

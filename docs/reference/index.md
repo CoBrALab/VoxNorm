@@ -1,6 +1,6 @@
 # Reference
 
-nm_pipeline's interface is a set of command-line scripts and environment
+VoxNorm's interface is a set of command-line scripts and environment
 variables. This reference describes every one of them: neutral facts, with
 the task-oriented guidance in the how-to guides.
 

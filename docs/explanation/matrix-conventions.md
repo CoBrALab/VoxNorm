@@ -14,7 +14,7 @@ normative models predict per voxel.
 The subject's own masks still matter: they decide *what value* lands in a
 column. Each diffusion marker is multiplied by a mask in step 1, so its
 column is 0 outside that subject's brain or field of view. **Zero means
-missing** throughout nm_pipeline, and steps 3 and 4 map exact zeros to "no
+missing** throughout VoxNorm, and steps 3 and 4 map exact zeros to "no
 data" before modelling. That convention is only safe because the row index
 is the fixed shared mask, not each subject's own extent. The Jacobians and
 the tissue probabilities are not masked, because a zero there is a real

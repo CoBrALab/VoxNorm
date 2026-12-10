@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib_dwi.sh — shared helpers for nm_pipeline's DWI reconstruction stages (d01-d05).
+# lib_dwi.sh — shared helpers for VoxNorm's DWI reconstruction stages (d01-d05).
 #
 # Not meant to be executed directly. Source it after lib_common.sh, once
 # `set -uo pipefail` / `set -eE -o functrace` are already active in the caller:
@@ -9,7 +9,7 @@
 # Design note — there is no readout-time derivation and no phase-encoding
 # detection from scanner-specific sidecar fields: both are inputs (in BIDS
 # mode, PhaseEncodingDirection and TotalReadoutTime, read by nm_bids.py).
-# The two quantities are NOT equally dangerous, and nm_pipeline treats them
+# The two quantities are NOT equally dangerous, and VoxNorm treats them
 # differently on purpose:
 #
 #   READOUT TIME — an argument with a default, and a wrong value is harmless
@@ -23,7 +23,7 @@
 #   defaults to matching --readout-time rather than being guessed separately.
 #   The one case where the true value is
 #   critical is exporting topup_fieldcoef.nii.gz as an Hz fieldmap to other
-#   software, which nm_pipeline never does.
+#   software, which VoxNorm never does.
 #
 #   PHASE-ENCODING DIRECTION — mandatory, never defaulted, never inferred. It
 #   does not cancel: on the synb0 route the sign of row 1 decides which way the
@@ -48,7 +48,7 @@
 # own orientation (qform/sform) -- nm_dwi_pe_to_vector never reads a
 # volume, it only maps a string to a string. This assumes a standard axial
 # acquisition in the scanner's native RAS-like convention (true of every
-# cohort nm_pipeline has processed so far); an image reoriented or resampled
+# cohort VoxNorm has processed so far); an image reoriented or resampled
 # before being handed to nm_0_dwi.sh could make LR/AP/etc mean
 # something other than the table below expects for THAT file. i/i-/j/j-/k/k-
 # are not accepted as a fallback -- pick the anatomical label that matches
@@ -60,7 +60,7 @@
 #   LR     i     1  0  0     RL     i-   -1  0  0
 #   IS     k     0  0  1     SI     k-    0  0 -1
 
-# Maps nm_pipeline's anatomical phase-encoding label to the 3-vector FSL's
+# Maps VoxNorm's anatomical phase-encoding label to the 3-vector FSL's
 # acqparams.txt wants in its first three columns.
 #
 # Usage: vec=$(nm_dwi_pe_to_vector AP)   # -> "0 -1 0"
@@ -80,7 +80,7 @@ nm_dwi_pe_to_vector() {
   esac
 }
 
-# Maps nm_pipeline's anatomical phase-encoding label to the equivalent BIDS
+# Maps VoxNorm's anatomical phase-encoding label to the equivalent BIDS
 # PhaseEncodingDirection axis code (i/i-/j/j-/k/k-) -- used to compare
 # against a JSON sidecar's own BIDS-style fields in
 # nm_dwi_check_pe_json below. nm_dwi_pe_from_bids is its inverse;
@@ -104,7 +104,7 @@ nm_dwi_pe_to_bids() {
 }
 
 # Inverse of nm_dwi_pe_to_bids: a BIDS PhaseEncodingDirection code to
-# nm_pipeline's anatomical label. Used by --bids mode (src/lib/lib_bids.sh),
+# VoxNorm's anatomical label. Used by --bids mode (src/lib/lib_bids.sh),
 # which takes the direction from the sidecar.
 #
 # Usage: pe=$(nm_dwi_pe_from_bids j-)   # -> "AP"
@@ -378,7 +378,7 @@ nm_dwi_qc_montage() {
 
 # The path FSL should read for one image input, without copying it into the
 # output tree: a link to a .nii/.nii.gz input inside <tmpdir> (nm_fsl_input
-# in lib_common.sh says why); anything else is an error (nm_pipeline is
+# in lib_common.sh says why); anything else is an error (VoxNorm is
 # NIfTI only).
 #
 # Usage: img=$(nm_dwi_nifti_input dwi.nii.gz "${tmpdir}" dwi)

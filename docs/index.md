@@ -1,6 +1,8 @@
-# nm_pipeline
+# VoxNorm
 
-**nm_pipeline** is a self-contained MRI processing pipeline that takes raw T1-weighted
+*Voxel-wise normative modelling of brain MRI.*
+
+**VoxNorm** is a self-contained MRI processing pipeline that takes raw T1-weighted
 and diffusion-weighted images and turns them into voxel-wise deviation
 scores against normative models pretrained on the UK Biobank.
 
@@ -21,7 +23,7 @@ scheduler. Parallelising across a cohort is left to you.
 
 ## Markers
 
-nm_pipeline produces exactly these voxel-wise markers, all in UK Biobank template
+VoxNorm produces exactly these voxel-wise markers, all in UK Biobank template
 space at 2 mm isotropic resolution:
 
 | marker | source | notes |

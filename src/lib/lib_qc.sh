@@ -462,13 +462,13 @@ nm_qc_write_report() {
   n_unknown=$(awk -F'\t' 'NR>1 && $3=="UNKNOWN"' "${tsv}" | wc -l)
 
   {
-    echo "nm_pipeline QC report"
+    echo "VoxNorm QC report"
     echo "================="
     echo ""
     [[ -n "${id}" ]] && echo "subject      : ${id}${tp:+ / ${tp}}"
     echo "directory    : ${outdir}"
     echo "written      : $(date -Is)"
-    echo "nm_pipeline      : $(nm_version 2>/dev/null || echo unknown)"
+    echo "VoxNorm      : $(nm_version 2>/dev/null || echo unknown)"
     if (( rc == 0 )); then
       echo "run status   : completed (exit 0)"
     else

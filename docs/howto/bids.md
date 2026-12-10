@@ -1,7 +1,7 @@
 # How to run from a BIDS dataset
 
 This guide shows you how to process a cohort that is stored as a
-[BIDS](https://bids-specification.readthedocs.io/) dataset. nm_pipeline reads the
+[BIDS](https://bids-specification.readthedocs.io/) dataset. VoxNorm reads the
 dataset and does not write to it. The rules it uses to find each input are in
 [BIDS input rules](../reference/bids.md).
 
@@ -112,7 +112,7 @@ a step-1 run that did not use them, re-run step 1 with `--force`.
 
 ## If the dataset contains symbolic links
 
-nm_pipeline reads the inputs where they are and does not copy them. Keep the
+VoxNorm reads the inputs where they are and does not copy them. Keep the
 link targets in place while you process or reprocess a session. In a
 container, bind the link targets as well as the dataset:
 

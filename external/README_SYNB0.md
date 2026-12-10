@@ -18,7 +18,7 @@ so a misconfigured SynB0 route fails in seconds rather than after eddy.
 ## Container image
 
 ```bash
-apptainer pull nm_pipeline/external/synb0-disco_v3.1.sif \
+apptainer pull VoxNorm/external/synb0-disco_v3.1.sif \
     docker://leonyichencai/synb0-disco:v3.1
 ```
 
@@ -34,7 +34,7 @@ export NM_SYNB0_SIF=/path/to/synb0-disco_v3.1.sif
 SynB0-DISCO uses FreeSurfer internally and expects a license mounted at
 `/extra/freesurfer/license.txt`. Register (free) at
 <https://surfer.nmr.mgh.harvard.edu/registration.html> and save the license text
-to `nm_pipeline/external/freesurfer_license.txt`, or:
+to `VoxNorm/external/freesurfer_license.txt`, or:
 
 ```bash
 export NM_FS_LICENSE=/path/to/your/license.txt

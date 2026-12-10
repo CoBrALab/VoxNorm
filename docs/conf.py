@@ -1,4 +1,4 @@
-"""Sphinx configuration for the nm_pipeline documentation."""
+"""Sphinx configuration for the VoxNorm documentation."""
 
 import subprocess
 from pathlib import Path
@@ -17,7 +17,7 @@ def _version() -> str:
         return "unversioned"
 
 
-project = "nm_pipeline"
+project = "VoxNorm"
 author = "Olivier Parent"
 copyright = "2026, Olivier Parent, McGill University"
 release = _version()
@@ -47,7 +47,7 @@ html_theme_options = {
     "sticky_navigation": True,
 }
 html_static_path = ["_static"]
-html_title = "nm_pipeline"
+html_title = "VoxNorm"
 
 copybutton_prompt_text = r"\$ "
 copybutton_prompt_is_regexp = True

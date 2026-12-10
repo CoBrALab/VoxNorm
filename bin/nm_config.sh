@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nm_config.sh — central configuration for the nm_pipeline pipeline.
+# nm_config.sh — central configuration for the VoxNorm pipeline.
 #
 # Source this from every bin/nm_*.sh / src/**/*.sh entry point.
 # This file itself lives in bin/, one level below the repo root -- which
@@ -25,7 +25,7 @@
 # Root paths
 # ---------------------------------------------------------------------------
 
-# Resolve nm_pipeline's own root from this file's location, not a hardcoded path,
+# Resolve VoxNorm's own root from this file's location, not a hardcoded path,
 # so the whole tree can be relocated/cloned anywhere. This file lives in
 # bin/, one level below the repo root, hence the "/..".
 : "${NM_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -166,7 +166,7 @@ export NM_SYNB0_SIF NM_FS_LICENSE
 # (VendorReportedEchoSpacing 0.00055 x (ReconMatrixPE 116 - 1)), preferred over
 # FSL's generic 0.05 only so the common case reports a physically real number.
 #
-# CAVEAT: this cancellation holds because nm_pipeline feeds topup's field to eddy
+# CAVEAT: this cancellation holds because VoxNorm feeds topup's field to eddy
 # and nothing else. If you ever export topup_fieldcoef.nii.gz to other software
 # as an Hz fieldmap, the true readout time becomes critical — pass it.
 : "${NM_DWI_READOUT_TIME:=0.06325}"
@@ -194,7 +194,7 @@ export NM_DWI_BET_F_TOPUP NM_DWI_BET_F_EDDY
 # ---------------------------------------------------------------------------
 #
 # Applies a UKB-fit ComBat prior (combat_priors/, an external asset -- see
-# docs/installation.md, "External assets") to nm_pipeline's own
+# docs/installation.md, "External assets") to VoxNorm's own
 # matrices/<marker>.parquet, producing *_combat.parquet. Python: the venv
 # above.
 : "${NM_COMBAT_VENV:=${NM_ROOT}/env/.venv}"
@@ -293,7 +293,7 @@ export NM_NM_CHUNK_SIZE NM_NM_MIN_HC NM_NM_MIN_LEVEL_HC NM_NM_N_FOLDS NM_NM_SEED
 # Marker scope
 # ---------------------------------------------------------------------------
 #
-# nm_pipeline owns exactly these markers.
+# VoxNorm owns exactly these markers.
 NM_MARKER_NAMES=(FA MD ICVF ISOVF OD)
 export NM_MARKER_NAMES
 

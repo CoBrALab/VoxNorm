@@ -19,7 +19,7 @@
 # Python, and the venv then works on that cluster only.
 #
 # Left out on purpose: packages that other packages declare as dependencies
-# but that nothing nm_pipeline runs ever imports (checked with an import log
+# but that nothing VoxNorm runs ever imports (checked with an import log
 # over the DWI fits, ComBat, the normative steps and their selftests). They
 # add about 0.6 GB: polars, numba/llvmlite, nutpie, obstore, arro3-core, the
 # Jupyter kernel (ipykernel, jupyter-client, pyzmq, tornado, debugpy),

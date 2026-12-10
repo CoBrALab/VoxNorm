@@ -71,7 +71,7 @@ the ids file yourself for whatever subset a task needs.
 
 A subject missing a marker's `maps_UKB_*.nii.gz` (because the flag was never
 given at step 1, or because step 0 found no usable shell) gets a row of
-zeros and a warning, not a crash. **Zero means missing** throughout nm_pipeline:
+zeros and a warning, not a crash. **Zero means missing** throughout VoxNorm:
 steps 3 and 4 map exact zeros to "no data" before modelling.
 
 `manifest_completeness.tsv` makes those gaps visible before any matrix is

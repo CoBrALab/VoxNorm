@@ -4,7 +4,7 @@ The stages `bin/nm_1_anat.sh` runs, in order. Each lives in `src/anat/`,
 takes positional arguments, sets up its own environment and preflight, and
 can be run standalone against a subject directory that earlier stages have
 already populated. `<tp_root>` is `<OUT>/<ID>/<TP>/`. Every image is NIfTI
-(`.nii` or `.nii.gz`); nm_pipeline reads and writes no other format.
+(`.nii` or `.nii.gz`); VoxNorm reads and writes no other format.
 
 Normally you do not call these directly. The orchestrator passes the right
 arguments, records the `logs/.state/done_aNN` resume marker and runs the QC

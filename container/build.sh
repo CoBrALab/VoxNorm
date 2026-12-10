@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build.sh — build the nm_pipeline container images.
+# build.sh — build the VoxNorm container images.
 #
 #   container/build.sh base     tools and Python environments (rarely)
 #   container/build.sh thin     the code layer (every code change; seconds)
@@ -248,7 +248,7 @@ case "${target}" in
       echo "Error: nm_base.sif not found. Build it first: $0 base" >&2
       exit 1
     fi
-    stamp_version && build_with_fallbacks "${CONTAINER_DIR}/nm_pipeline.sif" "${CONTAINER_DIR}/nm_pipeline.def"
+    stamp_version && build_with_fallbacks "${CONTAINER_DIR}/voxnorm.sif" "${CONTAINER_DIR}/voxnorm.def"
     ;;
   priors)
     build_priors
@@ -256,7 +256,7 @@ case "${target}" in
   all)
     extract_all && build_with_fallbacks "${CONTAINER_DIR}/nm_base.sif" "${CONTAINER_DIR}/nm_base.def" \
       && stamp_version \
-      && build_with_fallbacks "${CONTAINER_DIR}/nm_pipeline.sif" "${CONTAINER_DIR}/nm_pipeline.def"
+      && build_with_fallbacks "${CONTAINER_DIR}/voxnorm.sif" "${CONTAINER_DIR}/voxnorm.def"
     ;;
   *)
     echo "Usage: $0 {base|thin|priors|all}" >&2
@@ -268,7 +268,7 @@ rc=$?
 if (( rc == 0 )); then
   echo ""
   echo "Build succeeded. Verify with:"
-  echo "  ${APPTAINER} exec --cleanenv ${CONTAINER_DIR}/nm_pipeline.sif /opt/nm_pipeline/bin/nm_preflight.sh --all --versions"
-  echo "  ${APPTAINER} run  --cleanenv ${CONTAINER_DIR}/nm_pipeline.sif help"
+  echo "  ${APPTAINER} exec --cleanenv ${CONTAINER_DIR}/voxnorm.sif /opt/voxnorm/bin/nm_preflight.sh --all --versions"
+  echo "  ${APPTAINER} run  --cleanenv ${CONTAINER_DIR}/voxnorm.sif help"
 fi
 exit ${rc}

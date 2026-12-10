@@ -361,7 +361,7 @@ def load_and_validate_demographics(demo_path, ids_df, combat, marker=None,
     # cross-sectional HC sample -- PCNtoolkit's synthesize+merge step has no
     # notion of repeated observations from the same subject, so several
     # scans from one control just over-weight that subject relative to
-    # everyone else's single scan. nm_pipeline cohorts are longitudinal, so an
+    # everyone else's single scan. VoxNorm cohorts are longitudinal, so an
     # ID can easily have more than one hc == 1 row; keep only one -- the
     # youngest (lowest age, default) or the oldest, per --hc-one-per-subject
     # -- as HC and demote the rest to hc = 0. Demoted rows are NOT
@@ -424,7 +424,7 @@ def load_and_validate_demographics(demo_path, ids_df, combat, marker=None,
             "(--mode apply does not need controls.)"
         )
 
-    # PCNtoolkit keys observations by subject id. nm_pipeline cohorts are
+    # PCNtoolkit keys observations by subject id. VoxNorm cohorts are
     # longitudinal, so 'id' alone repeats across timepoints and would collide
     # -- z-scores would be silently mapped back onto the wrong session. Key on
     # the (id, timepoint) pair instead. (The reference sidestepped this by

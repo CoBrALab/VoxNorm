@@ -1,6 +1,6 @@
-"""nm_matrix.py — read and write nm_pipeline's subject x voxel matrices.
+"""nm_matrix.py — read and write VoxNorm's subject x voxel matrices.
 
-Every subject x voxel matrix in nm_pipeline is a parquet file: one row per
+Every subject x voxel matrix in VoxNorm is a parquet file: one row per
 (id, timepoint), one column per voxel of the shared 2 mm mask, columns named
 C0..C{n-1}. Row identity lives in a separate two-column ids_<name>.txt, never
 in the parquet itself. Markers and model outputs are FLOAT32. The layout is
@@ -48,7 +48,7 @@ def require_parquet(path, stage="matrices"):
     msg = f"no such matrix: {path}"
     tsv = os.path.splitext(path)[0] + ".tsv"
     if os.path.exists(tsv):
-        msg += (f"\n  {os.path.basename(tsv)} is present, but nm_pipeline now reads "
+        msg += (f"\n  {os.path.basename(tsv)} is present, but VoxNorm now reads "
                 f"parquet only -- {REBUILD_HINT[stage]}.")
     raise FileNotFoundError(msg)
 

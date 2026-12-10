@@ -1,13 +1,13 @@
 # Installation
 
-nm_pipeline is a set of bash and Python scripts that use established
+VoxNorm is a set of bash and Python scripts that use established
 neuroimaging tools (ANTs, FSL, SynthStrip, SynthSeg, Greedy, PCNtoolkit).
 Getting those tools in place is most of the installation. There are two
 routes: an Apptainer container, or a native install.
 
 ```bash
-git clone https://github.com/CoBrALab/nm_pipeline.git
-cd nm_pipeline
+git clone https://github.com/CoBrALab/VoxNorm.git
+cd VoxNorm
 ```
 
 The clone includes the template files (`templates/`: NIfTI templates and the
@@ -30,7 +30,7 @@ and steps 1 to 4 run in the container.
 
 The container is two files:
 
-- `nm_pipeline.sif`, the code image. It holds every tool the pipeline calls
+- `voxnorm.sif`, the code image. It holds every tool the pipeline calls
   (ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg) and its Python
   environments.
 - `nm_priors.sqfs`, the priors image. It holds the ComBat priors and the
@@ -47,7 +47,7 @@ out of their images (see [External assets](#external-assets)).
 
 ```bash
 container/build.sh base     # tools and Python environments
-container/build.sh thin     # nm_pipeline's code; about 10 minutes
+container/build.sh thin     # VoxNorm's code; about 10 minutes
 container/build.sh priors   # the priors image
 ```
 
@@ -61,16 +61,16 @@ Run any entry point through the image's subcommand dispatcher. Bind your data
 folder, and the priors image for steps 3 and 4:
 
 ```bash
-apptainer run --cleanenv -B /data:/data container/nm_pipeline.sif anat \
+apptainer run --cleanenv -B /data:/data container/voxnorm.sif anat \
     --id S01 --timepoint tp1 --out /data/out \
     --t1 /data/S01/t1.nii.gz --fa /data/S01/dti_FA.nii.gz
 
 apptainer run --cleanenv -B /data:/data \
     -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    container/nm_pipeline.sif normative --mode extend ...
+    container/voxnorm.sif normative --mode extend ...
 
-apptainer run --cleanenv container/nm_pipeline.sif preflight --all --versions
-apptainer run --cleanenv container/nm_pipeline.sif help
+apptainer run --cleanenv container/voxnorm.sif preflight --all --versions
+apptainer run --cleanenv container/voxnorm.sif help
 ```
 
 Always pass `--cleanenv`. Apptainer forwards your shell environment into the
@@ -93,11 +93,11 @@ as their images. Host and container output is not bit-identical (see
 Put the tools on `PATH`: ANTs, FSL, SynthStrip, `bc`, `flock` and
 `apptainer` (stage a01 runs SynthSeg, and stages a01 to a03 run Greedy, from
 their images). [Dependencies](reference/dependencies.md) lists everything
-nm_pipeline calls, with the reference versions.
+VoxNorm calls, with the reference versions.
 
 ### Python environment
 
-nm_pipeline uses one Python 3.12 virtual environment for every step. It pins
+VoxNorm uses one Python 3.12 virtual environment for every step. It pins
 the PCNtoolkit fork the normative models were fitted with. Build it with
 [uv](https://docs.astral.sh/uv/):
 

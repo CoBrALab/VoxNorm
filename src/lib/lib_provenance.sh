@@ -28,7 +28,7 @@
 # was assumed. Several tools have no --version, so some rows are
 # necessarily `declared`.
 
-# Version of nm_pipeline itself. CalVer tags (YYYY.MM.DD); --always so a clone with
+# Version of VoxNorm itself. CalVer tags (YYYY.MM.DD); --always so a clone with
 # no tags still records something usable, --dirty so uncommitted edits are
 # visible in the record rather than silently misattributed to the last commit.
 nm_version() {
@@ -101,10 +101,10 @@ nm_write_provenance() {
 
   # --- human-readable -------------------------------------------------------
   {
-    echo "nm_pipeline provenance"
+    echo "VoxNorm provenance"
     echo "=================="
     echo ""
-    echo "nm_pipeline version   : $(nm_version)"
+    echo "VoxNorm version   : $(nm_version)"
     echo "git commit        : $(nm_git_commit)"
     echo "working tree dirty: $(nm_git_dirty)"
     echo "written           : ${now}"
@@ -219,7 +219,7 @@ nm_provenance_full() {
       echo ""
       echo "--- ${venv}"
       # `uv venv` does not install pip, so `python -m pip freeze` fails in a
-      # normally-built nm_pipeline venv. Try uv first, then pip, then read the
+      # normally-built VoxNorm venv. Try uv first, then pip, then read the
       # dist-info directories directly -- that last one always works because
       # it is just the filesystem.
       if command -v uv >/dev/null 2>&1 && uv pip freeze --python "${venv}/bin/python" 2>/dev/null | grep -q .; then

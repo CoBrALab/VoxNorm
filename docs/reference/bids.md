@@ -22,7 +22,7 @@ flag-mode run with those values.
 
 ## Diffusion series
 
-nm_pipeline reads `dwi/*_dwi.nii` and `dwi/*_dwi.nii.gz`. Filename entities
+VoxNorm reads `dwi/*_dwi.nii` and `dwi/*_dwi.nii.gz`. Filename entities
 (`dir-`, `acq-`, `run-`) are not interpreted.
 
 | `dwi/` contains | main series | reverse series | route |
