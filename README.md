@@ -10,16 +10,16 @@ the scan is from what the models expect for that person's age and covariates.
 
 ## The steps
 
-Each step is one script in `bin/`. Steps 0 and 1 run once per scan session;
-steps 2 to 4 run once per cohort.
+Each step is one subcommand of the container (one script in `bin/`). Steps 0
+and 1 run once per scan session; steps 2 to 4 run once per cohort.
 
-| step | script | what it does |
+| step | subcommand | what it does |
 |---|---|---|
-| 0 | `nm_0_dwi.sh` | Corrects the DWI for distortion (`topup` or SynB0-DISCO), motion and eddy currents, then fits DTI (FA, MD) and NODDI (ICVF, ISOVF, OD). Optional: skip it if you already have these maps. |
-| 1 | `nm_1_anat.sh` | Preprocesses the T1 (SynthStrip, N4, denoising, SynthSeg tissue probabilities), registers T1 and FA to the UK Biobank template with Greedy, computes deformation-based morphometry (log-Jacobians), and resamples every map to the template's 2 mm grid. |
-| 2 | `nm_2_matrices.sh` | Stacks the template-space maps of all sessions into one subject × voxel matrix per marker. |
-| 3 | `nm_3_combat.sh` | Removes scanner and site effects with ComBat, using UK Biobank priors. Optional. |
-| 4 | `nm_4_normative.sh` | Adapts the pretrained UK Biobank normative models to the cohort's controls, then computes a z-score for every scan and voxel, as matrices and as volumes. |
+| 0 | `dwi` | Corrects the DWI for distortion (`topup` or SynB0-DISCO), motion and eddy currents, then fits DTI (FA, MD) and NODDI (ICVF, ISOVF, OD). Optional: skip it if you already have these maps. |
+| 1 | `anat` | Preprocesses the T1 (SynthStrip, N4, denoising, SynthSeg tissue probabilities), registers T1 and FA to the UK Biobank template with Greedy, computes deformation-based morphometry (log-Jacobians), and resamples every map to the template's 2 mm grid. |
+| 2 | `build-matrices` | Stacks the template-space maps of all sessions into one subject × voxel matrix per marker. |
+| 3 | `combat` | Removes scanner and site effects with ComBat, using UK Biobank priors. Optional. |
+| 4 | `normative` | Adapts the pretrained UK Biobank normative models to the cohort's controls, then computes a z-score for every scan and voxel, as matrices and as volumes. |
 
 Every step checks its inputs and tools before it starts, writes quality
 checks for each session, and can resume an interrupted run.
@@ -34,14 +34,50 @@ checks for each session, and can resume an interrupted run.
 
 ## Install and run
 
-VoxNorm runs in an Apptainer container or on a host with ANTs, FSL,
-SynthStrip, SynthSeg, Greedy and one Python environment. See
-[Installation](docs/installation.md) and the [Quickstart](docs/quickstart.md).
+VoxNorm runs in an Apptainer container. The container is two image files, and
+you install no other software:
+
+- `VoxNorm.sif` holds VoxNorm's code, every tool it calls (ANTs, FSL, Greedy,
+  SynthStrip, SynthSeg) and its Python environments.
+- `nm_priors.sqfs` holds the UK Biobank ComBat priors and normative models.
+  Only steps 3 and 4 need it.
+
+Build the images from the repository, on a machine with internet access:
 
 ```bash
-bin/nm_preflight.sh --all          # check the install
-bin/nm_1_anat.sh --help            # every script has --help
+git clone https://github.com/CoBrALab/VoxNorm.git
+cd VoxNorm
+container/build.sh base     # tools and Python environments
+container/build.sh thin     # VoxNorm's code
+container/build.sh priors   # the priors image
 ```
+
+The base build copies SynthSeg, SynthStrip and Greedy out of their own
+images, and the priors build reads the priors. Get these first; see
+[External assets](docs/installation.md#external-assets).
+
+Run each step as a subcommand of `VoxNorm.sif`. Bind your data folder with
+`-B`, and bind the priors image for steps 3 and 4:
+
+```bash
+apptainer run --cleanenv container/VoxNorm.sif preflight --all   # check the image
+apptainer run --cleanenv container/VoxNorm.sif help              # list the subcommands
+
+apptainer run --cleanenv -B /data:/data container/VoxNorm.sif anat \
+    --bids /data/bids --id 01 --timepoint 1 --out /data/results
+
+apptainer run --cleanenv -B /data:/data \
+    -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
+    container/VoxNorm.sif normative --mode extend ...
+```
+
+Always pass `--cleanenv`. Without it, Apptainer passes your shell's
+environment into the container, and a host `PYTHONPATH` can hide the image's
+Python. Every subcommand takes `--help`.
+
+The SynB0-DISCO route of step 0, for sessions with no reverse phase-encoded
+DWI, runs only on the host. [Installation](docs/installation.md) covers it,
+and a native install without the container.
 
 ## Documentation
 
