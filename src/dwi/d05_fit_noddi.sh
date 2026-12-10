@@ -96,6 +96,11 @@ cp -f "${eddydir}/b0_brain_mask.nii.gz" "${tmpdir}/${subject}/mask.nii.gz"
 
 nm_activate_venv dwi
 
+# AMICO keeps its rotation matrices in DIPY_HOME (default ~/.dipy), which is
+# empty in a container or a fresh account. d05_fit_noddi.py writes them here.
+export DIPY_HOME="${tmpdir}/dipy_home"
+mkdir -p "${DIPY_HOME}"
+
 "${NM_PYTHON}" "${NM_SRC_DIR}/dwi/d05_fit_noddi.py" \
   "${tmpdir}" \
   "${subject}" \
