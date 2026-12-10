@@ -12,6 +12,11 @@ import shutil
 import sys
 
 import amico
+import amico.lut
+
+# Kernel directions on the half sphere: AMICO's default for generate_kernels.
+NDIRS = 500
+LMAX = 12
 
 # AMICO output name -> VoxNorm marker name. AMICO renamed these between
 # versions (fit_ICVF/fit_OD/fit_ISOVF became fit_NDI/fit_ODI/fit_FWF), so
@@ -79,7 +84,12 @@ def main():
     ae.set_config("nthreads", 1)
     ae.set_config("BLAS_nthreads", 1)
 
-    ae.generate_kernels()
+    # generate_kernels reads AMICO's rotation matrices from DIPY_HOME, which
+    # d05_fit_noddi.sh points at this run's temporary folder. Compute the one
+    # file it needs (about a second) instead of relying on amico.setup()
+    # having been run once in the user's home folder.
+    amico.lut.precompute_rotation_matrices(LMAX, NDIRS)
+    ae.generate_kernels(lmax=LMAX, ndirs=NDIRS)
     ae.load_kernels()
     ae.fit()
     ae.save_results()
