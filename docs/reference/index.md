@@ -19,6 +19,8 @@ the task-oriented guidance in the how-to guides.
 - **Quality checks** lists every automatic check, its status vocabulary and
   the `checks.tsv` layout.
 - **Dependencies** lists every external tool and package, by stage.
+- **Resources** gives the wall time, peak memory and cores each step uses
+  at 8 threads.
 
 ```{toctree}
 :maxdepth: 1
@@ -55,6 +57,7 @@ configuration
 file_formats
 quality-checks
 dependencies
+resources
 ```
 
 ## Conventions shared by every entry point

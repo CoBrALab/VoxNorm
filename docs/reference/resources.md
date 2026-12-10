@@ -1,0 +1,90 @@
+# Resources per step
+
+Wall time, peak memory and mean cores used by each step and stage, measured
+with 8 threads.
+
+## Conditions
+
+| | |
+|---|---|
+| CPU | 2 × AMD EPYC 9655 (Zen 5, 96 cores each); SMT off |
+| memory | 755 GiB |
+| GPU | none (eddy and SynthSeg run on the CPU) |
+| runtime | the VoxNorm container; the SynB0 route on the host, as the container has no SynB0 |
+| storage | shared network filesystem for inputs, outputs and temporary files |
+| cores | each step pinned to 8 cores of one socket, alone on the node |
+| threads | `NM_NTHREADS=8`; `--nthreads 8` (step 0), `--cores 8` (step 2), `--n-jobs 8` (step 4); ComBat at its default `--jobs 1` |
+| subjects | steps 0 and 1: one session; steps 2 to 4: 200 scans, all controls, from 4 batches |
+
+**Peak memory** is the most process memory the step held at one time (page
+cache not counted). **Mean cores** is CPU time divided by wall time; 8 is
+the most possible.
+
+## Step 0: DWI
+
+One session, 121 volumes, two shells.
+
+| stage | topup route | | | SynB0 route | | |
+|---|---|---|---|---|---|---|
+| | wall | peak memory | mean cores | wall | peak memory | mean cores |
+| d01 prepare | 21 s | 0.6 GB | 1.2 | 18 s | 0.6 GB | 0.9 |
+| d02 fieldmap | 41 s | 0.3 GB | 3.3 | 11.4 min | 19.2 GB | 1.2 |
+| d03 eddy | 34.5 min | 3.9 GB | 5.8 | 34.9 min | 3.8 GB | 5.9 |
+| d04 DTI | 13 s | 0.9 GB | 1.1 | 13 s | 0.8 GB | 0.9 |
+| d05 NODDI | 89 s | 2.2 GB | 1.0 | 80 s | 2.2 GB | 1.0 |
+| **total** | **37 min** | **3.9 GB** | | **48 min** | **19.2 GB** | |
+
+d05 runs AMICO on one thread whatever `--nthreads` is.
+
+## Step 1: anatomy
+
+One session, T1 and DWI maps.
+
+| stage | wall | peak memory | mean cores |
+|---|---|---|---|
+| a01 T1: SynthStrip, N4, denoise, SynthSeg | 88 s | 22.6–28.5 GB | 4.6 |
+| a02 FA | 4 s | 0.7 GB | 2.9 |
+| a03 registration to the UKB template | 50 s | 2.7 GB | 5.3 |
+| a04 DBM | 13 s | 0.6 GB | 3.3 |
+| a05 resample maps to UKB space | 27 s | 0.7 GB | 2.8 |
+| a06 QC images | 9 s | 0.4 GB | 1.8 |
+| **total** | **3.3 min** | **22.6–28.5 GB** | 4.2 |
+
+SynthSeg sets the a01 peak. It differed between two runs of the same
+session with the same settings; the range gives both runs.
+
+## Steps 2 and 3: matrices and ComBat
+
+200 scans, all seven markers.
+
+| step | wall | peak memory | mean cores |
+|---|---|---|---|
+| 2 build matrices | 26 s | 10.0 GB | 2.9 |
+| 3 ComBat `--mode fit` | 99 s | 1.8 GB | 1.9 |
+| 3 ComBat `--mode apply` | 83 s | 1.8 GB | 1.8 |
+
+## Step 4: normative models
+
+200 scans, **one marker (FA)**. Each marker is a separate run of n01 over
+304,327 voxels, so the time for all seven markers is about seven times
+these values. FA had 243,075 voxels modelled; the Jacobian markers model
+every voxel and take longer.
+
+| mode | wall | peak memory | mean cores |
+|---|---|---|---|
+| `--mode extend` | 35 min | 10.3 GB | 7.5 |
+| `--mode fit` | 29 min | 10.2 GB | 7.5 |
+| `--mode apply` | 8.5 min | 6.0 GB | 6.5 |
+
+Stage n01 (model fitting and scoring) takes 95% of the time and uses
+6.6–7.4 GB. The QC figures (n03, extend and fit only) set the peak. The
+z-score volumes (n02) for 200 scans take under a minute.
+
+## Scaling
+
+- Wall times are for one step alone on a node. When several steps share a
+  node, each slows down, because they share memory bandwidth and cache.
+- On slower CPUs, wall time grows roughly in proportion to per-core speed.
+  Peak memory does not depend on the CPU.
+- Only step 4 keeps all 8 cores busy. Most other stages use 1 to 6 cores
+  on average, so more threads shorten them little.
