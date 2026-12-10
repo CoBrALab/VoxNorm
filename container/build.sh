@@ -248,7 +248,7 @@ case "${target}" in
       echo "Error: nm_base.sif not found. Build it first: $0 base" >&2
       exit 1
     fi
-    stamp_version && build_with_fallbacks "${CONTAINER_DIR}/voxnorm.sif" "${CONTAINER_DIR}/voxnorm.def"
+    stamp_version && build_with_fallbacks "${CONTAINER_DIR}/VoxNorm.sif" "${CONTAINER_DIR}/VoxNorm.def"
     ;;
   priors)
     build_priors
@@ -256,7 +256,7 @@ case "${target}" in
   all)
     extract_all && build_with_fallbacks "${CONTAINER_DIR}/nm_base.sif" "${CONTAINER_DIR}/nm_base.def" \
       && stamp_version \
-      && build_with_fallbacks "${CONTAINER_DIR}/voxnorm.sif" "${CONTAINER_DIR}/voxnorm.def"
+      && build_with_fallbacks "${CONTAINER_DIR}/VoxNorm.sif" "${CONTAINER_DIR}/VoxNorm.def"
     ;;
   *)
     echo "Usage: $0 {base|thin|priors|all}" >&2
@@ -268,7 +268,7 @@ rc=$?
 if (( rc == 0 )); then
   echo ""
   echo "Build succeeded. Verify with:"
-  echo "  ${APPTAINER} exec --cleanenv ${CONTAINER_DIR}/voxnorm.sif /opt/voxnorm/bin/nm_preflight.sh --all --versions"
-  echo "  ${APPTAINER} run  --cleanenv ${CONTAINER_DIR}/voxnorm.sif help"
+  echo "  ${APPTAINER} exec --cleanenv ${CONTAINER_DIR}/VoxNorm.sif /opt/VoxNorm/bin/nm_preflight.sh --all --versions"
+  echo "  ${APPTAINER} run  --cleanenv ${CONTAINER_DIR}/VoxNorm.sif help"
 fi
 exit ${rc}

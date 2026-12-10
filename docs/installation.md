@@ -30,7 +30,7 @@ and steps 1 to 4 run in the container.
 
 The container is two files:
 
-- `voxnorm.sif`, the code image. It holds every tool the pipeline calls
+- `VoxNorm.sif`, the code image. It holds every tool the pipeline calls
   (ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg) and its Python
   environments.
 - `nm_priors.sqfs`, the priors image. It holds the ComBat priors and the
@@ -61,16 +61,16 @@ Run any entry point through the image's subcommand dispatcher. Bind your data
 folder, and the priors image for steps 3 and 4:
 
 ```bash
-apptainer run --cleanenv -B /data:/data container/voxnorm.sif anat \
+apptainer run --cleanenv -B /data:/data container/VoxNorm.sif anat \
     --id S01 --timepoint tp1 --out /data/out \
     --t1 /data/S01/t1.nii.gz --fa /data/S01/dti_FA.nii.gz
 
 apptainer run --cleanenv -B /data:/data \
     -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    container/voxnorm.sif normative --mode extend ...
+    container/VoxNorm.sif normative --mode extend ...
 
-apptainer run --cleanenv container/voxnorm.sif preflight --all --versions
-apptainer run --cleanenv container/voxnorm.sif help
+apptainer run --cleanenv container/VoxNorm.sif preflight --all --versions
+apptainer run --cleanenv container/VoxNorm.sif help
 ```
 
 Always pass `--cleanenv`. Apptainer forwards your shell environment into the

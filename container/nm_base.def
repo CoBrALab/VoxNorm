@@ -1,6 +1,6 @@
 # nm_base.def — the heavy layer: every tool and Python environment
 # VoxNorm needs, and none of its own code. Rebuilt when a tool version or
-# a requirements file changes. The thin layer (voxnorm.def) adds the code.
+# a requirements file changes. The thin layer (VoxNorm.def) adds the code.
 #
 # Build:  container/build.sh base
 #
@@ -133,7 +133,7 @@ Stage: final
     _synthstrip                                 /opt/synthstrip
 
 %labels
-    org.opencontainers.image.title        voxnorm-base
+    org.opencontainers.image.title        VoxNorm-base
     org.opencontainers.image.description  External dependencies for VoxNorm
     ants                                  2.6.2
     fsl                                   6.0.7.7 (subset)

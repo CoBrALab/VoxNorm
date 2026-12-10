@@ -4,7 +4,7 @@ Two Apptainer files that run VoxNorm with no other software installed:
 
 | file | contains | made by |
 |---|---|---|
-| `voxnorm.sif` | every tool the pipeline calls, its Python environments and its code | `build.sh base`, then `build.sh thin` |
+| `VoxNorm.sif` | every tool the pipeline calls, its Python environments and its code | `build.sh base`, then `build.sh thin` |
 | `nm_priors.sqfs` | the ComBat priors and the pretrained normative models | `build.sh priors` |
 
 > **Step 0 has not been run in the container yet.** Steps 1 to 4 match a
@@ -15,7 +15,7 @@ Two Apptainer files that run VoxNorm with no other software installed:
 | layer | file | contains | rebuild when |
 |---|---|---|---|
 | base | `nm_base.def` | ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg, and two Python environments | a tool version or an `env/requirements_*.txt` file changes |
-| thin | `voxnorm.def` | `bin/`, `src/`, `templates/` | the code changes |
+| thin | `VoxNorm.def` | `bin/`, `src/`, `templates/` | the code changes |
 
 The base is built in two stages. The first stage downloads and installs. The
 final image copies only `/opt` out of it, so download tools and package
@@ -57,16 +57,16 @@ and `APPTAINER_CACHEDIR` are set.
 ## Run
 
 ```bash
-apptainer run --cleanenv -B /data:/data container/voxnorm.sif anat \
+apptainer run --cleanenv -B /data:/data container/VoxNorm.sif anat \
     --id S01 --timepoint tp1 --out /data/out \
     --t1 /data/S01/t1.nii.gz --fa /data/S01/dti_FA.nii.gz
 
 apptainer run --cleanenv -B /data:/data \
     -B container/nm_priors.sqfs:/opt/nm_priors:image-src=/,ro \
-    container/voxnorm.sif normative --mode extend ...
+    container/VoxNorm.sif normative --mode extend ...
 
-apptainer run --cleanenv container/voxnorm.sif preflight --all --versions
-apptainer run --cleanenv container/voxnorm.sif help
+apptainer run --cleanenv container/VoxNorm.sif preflight --all --versions
+apptainer run --cleanenv container/VoxNorm.sif help
 ```
 
 Always pass `--cleanenv`. Apptainer passes the host environment into the
@@ -88,7 +88,7 @@ The image is read-only. Python packages write their caches to
 | `/opt/synthseg`, `/opt/synthstrip` | the scripts and models copied out by `build.sh` |
 | `/opt/venvs/pipeline` | Python 3.12, `env/requirements_pipeline.txt`: every pipeline step |
 | `/opt/venvs/seg` | Python 3.10, `env/requirements_seg.txt`: SynthSeg and SynthStrip |
-| `/opt/voxnorm` | `bin/`, `src/`, `templates/` |
+| `/opt/VoxNorm` | `bin/`, `src/`, `templates/` |
 
 SynthSeg, SynthStrip and Greedy run natively, because one container cannot
 run another without privileges. They use the same scripts, models and
