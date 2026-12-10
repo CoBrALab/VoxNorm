@@ -1,10 +1,16 @@
 # Configuration
 
 Every setting lives in `bin/nm_config.sh` (and the environment
-layer it sources, `src/lib/lib_env.sh`) and is overridable by exporting
-the variable before running any entry point. Nothing is hardcoded to a
+layer it sources, `src/lib/lib_env.sh`). Nothing is hardcoded to a
 machine or user. Per-run command-line flags take precedence over these
 variables where both exist.
+
+To set a variable for the container, export it with the prefix
+`APPTAINERENV_` (for example `APPTAINERENV_NM_NTHREADS=8`): `--cleanenv`
+removes every other variable of your shell, including `TMPDIR` and
+`SLURM_*`. Apptainer passes a prefixed variable in without the prefix. See
+[Set a variable](../installation.md#set-a-variable). On a native install,
+export the variable itself.
 
 Every `NM_*` variable is listed here, as an entry or under
 [Internal variables](#internal-variables).
@@ -16,7 +22,7 @@ in each subject's provenance record.
 
 ```{envvar} NM_ROOT
 The repository root. Default: resolved from the location of the config file
-itself, so a clone works from anywhere. Distinct from the internal
+itself, so a clone works from anywhere. In the container: `/opt/VoxNorm`. Distinct from the internal
 `NM_ROOT_DIR`, which scripts use for bootstrapping (see
 [Internal variables](#internal-variables)).
 ```
@@ -29,14 +35,17 @@ Where per-stage temporary directories are created. Default: `$TMPDIR`, else
 ```{envvar} NM_CACHE_DIR
 Directory for the small caches several Python packages write by default into
 `$HOME` (matplotlib, numba, pytensor, XDG cache). Default:
-`<NM_DATA_DIR>/scratch/cache`. Matters on clusters whose home directories are
-read-only on compute nodes.
+`<NM_DATA_DIR>/scratch/cache`; in the container, `$TMPDIR/nm_cache`, else
+`/tmp/nm_cache`. Matters on clusters whose home directories are read-only on
+compute nodes.
 ```
 
 ```{envvar} NM_DATA_DIR
 The one gitignored directory for every untracked input and output
 (`cohorts/`, `results/`, `priors/`, `templates_intermediate/`, `logs/`,
-`scratch/`). Default: `<NM_ROOT>/data`.
+`scratch/`). Default: `<NM_ROOT>/data`. In the container that is
+`/opt/VoxNorm/data`, inside the read-only image, so every default path
+under it is unusable there: give the paths on the command line.
 ```
 
 ```{envvar} NM_RESULTS_DIR
@@ -92,9 +101,11 @@ input to environment-mode detection, not a switch for anything else.
 
 ```{envvar} NM_NTHREADS
 Thread count exported to OpenMP, numexpr and ITK. If it is unset,
-`nm_1_anat.sh` uses 1 thread, and the other steps use the CPU count allocated
-by the scheduler if it exports one (`SLURM_CPUS_PER_TASK`), else all CPUs.
-`--nthreads` on `nm_0_dwi.sh` and `nm_1_anat.sh` overrides it for that run.
+step 1 uses 1 thread, and the other steps use the CPU count allocated
+by the scheduler if it exports one (`SLURM_CPUS_PER_TASK`), else the CPUs
+the process may use. In the container, `--cleanenv` removes
+`SLURM_CPUS_PER_TASK`, so the other steps use the CPUs the process may use.
+`--nthreads` on steps 0 and 1 overrides it for that run.
 ```
 
 ```{envvar} NM_DWI_VENV

@@ -9,11 +9,11 @@ to that reference, then score them against it.
 
 | step | entry point | unit of work | consumes | produces |
 |---|---|---|---|---|
-| 0 | `nm_0_dwi.sh` | one subject + timepoint | a BIDS session, or raw DWI (`.nii.gz` + `.bval` + `.bvec`), optional reverse-encoded DWI, optional T1 | `dti_FA`, `dti_MD`, `noddi_ICVF`, `noddi_ISOVF`, `noddi_OD` volumes |
-| 1 | `nm_1_anat.sh` | one subject + timepoint | a BIDS session plus step 0's maps, or T1, FA, and optionally MD, ICVF, ISOVF, OD | `maps_UKB_*.nii.gz` in template space, SynthSeg segmentation, DBM maps, QC images |
-| 2 | `nm_2_matrices.sh` | whole cohort | a results tree, or a manifest | subject × voxel matrices |
-| 3 | `nm_3_combat.sh` | whole cohort | matrices + a demographics table + UKB ComBat priors | harmonized `*_combat.parquet` matrices |
-| 4 | `nm_4_normative.sh` | whole cohort | matrices + a demographics table + pretrained normative models | z-score matrices, per-subject z-score volumes |
+| 0 | `voxnorm dwi` | one subject + timepoint | a BIDS session, or raw DWI (`.nii.gz` + `.bval` + `.bvec`), optional reverse-encoded DWI, optional T1 | `dti_FA`, `dti_MD`, `noddi_ICVF`, `noddi_ISOVF`, `noddi_OD` volumes |
+| 1 | `voxnorm anat` | one subject + timepoint | a BIDS session plus step 0's maps, or T1, FA, and optionally MD, ICVF, ISOVF, OD | `maps_UKB_*.nii.gz` in template space, SynthSeg segmentation, DBM maps, QC images |
+| 2 | `voxnorm build-matrices` | whole cohort | a results tree, or a manifest | subject × voxel matrices |
+| 3 | `voxnorm combat` | whole cohort | matrices + a demographics table + UKB ComBat priors | harmonized `*_combat.parquet` matrices |
+| 4 | `voxnorm normative` | whole cohort | matrices + a demographics table + pretrained normative models | z-score matrices, per-subject z-score volumes |
 
 Steps 0 and 1 read a [BIDS dataset](reference/bids.md) with `--bids`, or take
 each file as a flag. Step 0 is optional: if you already have FA/MD/ICVF/ISOVF/OD
@@ -22,15 +22,16 @@ and require external assets that are not bundled with the code (see
 [Installation](installation.md#external-assets)).
 
 Each step has a short name (`dwi`, `anat`, `matrices`, `combat`,
-`normative`) that names its scripts, its output folders and its logs. Its
+`normative`) that names its scripts, its output folders and its logs. The
+subcommand is the same name, except for step 2, `build-matrices`. Its
 stages are numbered with the name's first letter: `d01`, `a04`, `m03`. See
 [Naming](reference/naming.md).
 
 Two helper commands sit alongside the chain:
 
-- `nm_preflight.sh` checks that every tool and data file a set of stages
+- `voxnorm preflight` checks that every tool and data file a set of stages
   needs is present, before any work starts.
-- `nm_list_inputs.sh` scans a BIDS dataset (or a cohort directory) and
+- `voxnorm list-inputs` scans a BIDS dataset (or a cohort directory) and
   reports which sessions have everything steps 0 and 1 need. For a BIDS
   dataset, it also writes the joblists for both steps.
 
@@ -45,7 +46,10 @@ everything. Each rule and its trade-off:
 
 ## Environments
 
-VoxNorm runs inside an Apptainer container, or anywhere you put the tools
-on `PATH`; each entry point detects which one it is in. The modes and their variables are in
-[Configuration](reference/configuration.md#environment) and the setup steps in
-[Installation](installation.md).
+VoxNorm runs in an Apptainer container that holds every tool it calls. Each
+step is a subcommand of the image; this documentation writes them as
+`voxnorm <subcommand>`, a shell function that
+[Installation](installation.md#define-the-voxnorm-command) defines. The same
+scripts also run on a host with the tools on `PATH`, and each entry point
+detects which one it is in. The modes and their variables are in
+[Configuration](reference/configuration.md#environment).

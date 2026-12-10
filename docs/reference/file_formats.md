@@ -242,7 +242,7 @@ The column layout of each of these files:
 ### `inputs.tsv`
 
 Headered; fourteen columns in BIDS mode, fifteen in flat-cohort mode. See
-[nm_list_inputs.sh](cli/nm_list_inputs.md).
+[voxnorm list-inputs](cli/nm_list_inputs.md).
 
 ### `manifest_completeness.tsv`
 

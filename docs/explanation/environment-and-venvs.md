@@ -19,7 +19,7 @@ minutes into stage a03.
 
 | environment | used by | pinned to |
 |---|---|---|
-| pipeline (`env/.venv`, Python 3.12) | every step: the NODDI fit, step 1's helpers and QC images, the matrices, ComBat, normative transfer | the environment the UK Biobank normative models were fitted in, with the PCNtoolkit fork |
+| pipeline (`/opt/venvs/pipeline` in the container, `env/.venv` on a host; Python 3.12) | every step: the NODDI fit, step 1's helpers and QC images, the matrices, ComBat, normative transfer | the environment the UK Biobank normative models were fitted in, with the PCNtoolkit fork |
 | segmentation (container only, Python 3.10) | stage a01: SynthSeg and SynthStrip | the SynthSeg image's packages, plus the torch version of the SynthStrip image |
 
 The normative models set the pipeline venv's pins: they must be read and

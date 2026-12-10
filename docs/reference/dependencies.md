@@ -3,8 +3,9 @@
 Everything below is declared in `bin/nm_dependencies.sh`, the one
 manifest the preflight check, the container build and each subject's
 provenance record all read. Versions are those of the reference environment.
-`bin/nm_preflight.sh --all --versions` prints what your installation
-actually resolves.
+The container holds every tool listed here. `voxnorm preflight --all
+--versions` prints what the image (or, with `bin/nm_preflight.sh`, a native
+install) actually resolves.
 
 `--bids` mode and the input lister's `--bids` mode also call `python3` from
 `PATH` before any environment is set up. They use the standard library

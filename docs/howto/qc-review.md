@@ -82,7 +82,7 @@ resumes after the last one.
 ## Review a cohort
 
 Use the cohort report to decide which sessions to exclude from your
-analysis. `bin/nm_2_matrices.sh` writes it to `<output-dir>/qc/` before it
+analysis. `voxnorm build-matrices` writes it to `<output-dir>/qc/` before it
 builds any matrix. The matrices keep every session in the manifest, flagged
 or not: you exclude sessions later, not by rebuilding.
 

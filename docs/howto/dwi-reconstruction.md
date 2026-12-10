@@ -1,6 +1,6 @@
 # How to reconstruct DWI into DTI and NODDI maps
 
-`bin/nm_0_dwi.sh` turns one subject/timepoint of raw
+Step 0, `voxnorm dwi`, turns one subject/timepoint of raw
 diffusion data into the five maps step 1 consumes, reproducing the UK Biobank
 diffusion processing the normative models were trained on: susceptibility
 correction (`topup` or SynB0-DISCO), `eddy`, a tensor fit, and a NODDI fit.
@@ -9,7 +9,7 @@ Skip this step entirely if you already have FA, MD and (optionally) ICVF,
 ISOVF and OD maps from your own pipeline. Step 1 accepts them directly.
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id <sub> --timepoint <ses> --out results/ \
+voxnorm dwi --bids bids/ --id <sub> --timepoint <ses> --out results/ \
   [--no-rev] [--nthreads 16] [--force]
 ```
 
@@ -20,7 +20,7 @@ reverse series and, if needed, the T1 from the dataset
 `results/sub-<sub>/ses-<ses>/`. A flag from flag mode, below, overrides the
 dataset.
 
-Full option list: [nm_0_dwi.sh](../reference/cli/nm_0_dwi.md).
+Full option list: [voxnorm dwi](../reference/cli/nm_0_dwi.md).
 
 VoxNorm reads the inputs where they are and does not copy them. It records
 each input's path, size and checksum in the session's `logs/inputs.tsv`. If
@@ -40,7 +40,8 @@ phase-encoding direction, or a b0-only `fmap/*_epi` fieldmap whose
 `--no-rev` ignores it and forces SynB0. In flag
 mode, the route is `topup` when you give `--dwi-rev`, and SynB0 otherwise. The run
 announces which route it took. The SynB0 route is refused inside the VoxNorm
-container; run those subjects on the host. Why `topup` is preferred:
+container; run step 0 for those subjects on a
+[native install](../installation.md#route-2-native-install). Why `topup` is preferred:
 [DWI distortion correction](../explanation/dwi-distortion-correction.md).
 
 ## Phase-encoding direction must be right
@@ -65,7 +66,7 @@ For data not organised as BIDS, pass every input explicitly; nothing is
 detected from filenames:
 
 ```bash
-bin/nm_0_dwi.sh --id <ID> --timepoint <TP> --out results/ \
+voxnorm dwi --id <ID> --timepoint <TP> --out results/ \
   --dwi dwi.nii.gz --bval dwi.bval --bvec dwi.bvec --pe-dir PA [--json dwi.json] \
   [--dwi-rev dwi_rev.nii.gz --bval-rev dwi_rev.bval --bvec-rev dwi_rev.bvec --pe-dir-rev AP] \
   [--readout-time 0.06325] [--readout-time-rev 0.06325] \

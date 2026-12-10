@@ -1,4 +1,6 @@
-# nm_1_anat.sh
+# voxnorm anat
+
+The `anat` subcommand of `VoxNorm.sif`. It runs `bin/nm_1_anat.sh`.
 
 Preprocess one subject/timepoint's T1, FA and optional MD, ICVF, ISOVF and OD
 into UK Biobank template space. See the
@@ -6,18 +8,18 @@ into UK Biobank template space. See the
 
 ```text
 # BIDS mode (default)
-bin/nm_1_anat.sh --bids <DIR> --id <sub> --timepoint <ses> --out <DIR> \
+voxnorm anat --bids <DIR> --id <sub> --timepoint <ses> --out <DIR> \
     [--dwi-out <DIR>] [any flag-mode option, to override]
 
 # Flag mode (data not in BIDS, or your own DTI/NODDI maps)
-bin/nm_1_anat.sh --id <ID> --timepoint <TP> --out <DIR> \
+voxnorm anat --id <ID> --timepoint <TP> --out <DIR> \
     --t1 <path> --fa <path> \
     [--md <path>] [--icvf <path>] [--isovf <path>] [--od <path>] \
     [--intermediate-template <dir>] \
     [--nthreads <n>] [--force]
 
 # Flag mode, T1 only (no diffusion data)
-bin/nm_1_anat.sh --id <ID> --timepoint <TP> --out <DIR> \
+voxnorm anat --id <ID> --timepoint <TP> --out <DIR> \
     --t1 <path> --t1-only [--nthreads <n>] [--force]
 ```
 
@@ -103,7 +105,7 @@ NODDI orientation dispersion, same grid as `--fa`.
 ```{option} --intermediate-template <dir>
 Register through a study-specific template instead of directly to UKB.
 `<dir>` is a `tpl-<name>/` directory built by
-[nm_prep_intermediate_template.sh](nm_prep_intermediate_template.md).
+[voxnorm prep-intermediate-template](nm_prep_intermediate_template.md).
 This script only reads it. If it is not a finished template, the run stops
 at once and prints the command that builds it. A subject registered before
 through a different template, or without one, stops the run unless `--force`
@@ -190,7 +192,7 @@ under `anat/`, `qc/anat/` and `logs/`. See
 ## Example
 
 ```bash
-bin/nm_1_anat.sh --id sub-01 --timepoint ses-1 --out results/ \
+voxnorm anat --id sub-01 --timepoint ses-1 --out results/ \
   --t1 data/sub-01/t1.nii.gz \
   --fa    results/sub-01/ses-1/dwi/dti/dti_FA.nii.gz \
   --md    results/sub-01/ses-1/dwi/dti/dti_MD.nii.gz \

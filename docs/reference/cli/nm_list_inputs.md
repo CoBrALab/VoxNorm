@@ -1,4 +1,6 @@
-# nm_list_inputs.sh
+# voxnorm list-inputs
+
+The `list-inputs` subcommand of `VoxNorm.sif`. It runs `bin/nm_list_inputs.sh`.
 
 Scan a BIDS dataset (or a flat cohort directory) of raw inputs and report,
 per subject/session, what steps 0 and 1 would use and whether they can run.
@@ -8,12 +10,12 @@ reads its output, and it never writes to a VoxNorm output directory. It reads
 
 ```text
 # BIDS mode (default)
-bin/nm_list_inputs.sh --bids DIR [--out inputs.tsv] \
+voxnorm list-inputs --bids DIR [--out inputs.tsv] \
     [--results DIR --joblist-dwi FILE --joblist-anat FILE \
      [--intermediate-template DIR] [--nthreads-anat N] [--force]]
 
 # Flat-cohort mode (data not in BIDS)
-bin/nm_list_inputs.sh --cohort DIR [--out inputs.tsv] \
+voxnorm list-inputs --cohort DIR [--out inputs.tsv] \
     [--t1-name NAME] [--dwi-name NAME]
 ```
 
@@ -38,10 +40,18 @@ joblist flag.
 ```
 
 ```{option} --joblist-dwi FILE, --joblist-anat FILE
-Write one `nm_0_dwi.sh --bids …` (resp. step-1 `--bids …`)
-command per session that is `complete_dwi` (resp. `complete_anat`), with
-absolute paths. Sessions with an `issue` are left out and listed in the
-summary.
+Write one step-0 `--bids …` (resp. step-1 `--bids …`) command per session
+that is `complete_dwi` (resp. `complete_anat`), with absolute paths.
+Sessions with an `issue` are left out and listed in the summary.
+
+Run in the container, each line is an `apptainer run --cleanenv` of the same
+image (`APPTAINER_CONTAINER`), with the subcommand `dwi` or `anat`. The line
+binds the dataset, the `--results` folder (or its nearest existing parent,
+because Apptainer can bind only a folder that exists) and, for
+`--joblist-anat`, the `--intermediate-template` folder. It does not bind the
+priors image, which steps 0 and 1 do not use, or the targets of links in the
+dataset: add those with `APPTAINER_BIND`. On a native install, each line
+calls `bin/nm_0_dwi.sh` or `bin/nm_1_anat.sh`.
 
 A session whose step already ran to completion under `--results` is also left
 out of that step's joblist. The two steps are checked separately. A step ran
@@ -62,7 +72,7 @@ at once unless you add it.
 
 ```{option} --intermediate-template DIR
 An intermediate registration template directory, built by
-[nm_prep_intermediate_template.sh](nm_prep_intermediate_template.md).
+[voxnorm prep-intermediate-template](nm_prep_intermediate_template.md).
 Only with `--joblist-anat`. Each `--joblist-anat` command gets the same
 flag, with an absolute path. Before it writes anything, the lister checks
 that `DIR` is a finished template. Step 1 runs the same check.
@@ -72,8 +82,9 @@ that `DIR` is a finished template. Step 1 runs the same check.
 Only with `--joblist-anat`. Each `--joblist-anat` command gets
 `--nthreads N`. `N` must be a positive integer; the lister checks it before
 it writes anything. Without this flag the commands have no `--nthreads`, and
-step 1 uses {envvar}`NM_NTHREADS`, else 1 (see
-[nm_1_anat.sh --nthreads](nm_1_anat.md)). The `--joblist-dwi` commands are
+step 1 uses {envvar}`NM_NTHREADS` (in the container, `APPTAINERENV_NM_NTHREADS`),
+else 1 (see
+[voxnorm anat --nthreads](nm_1_anat.md)). The `--joblist-dwi` commands are
 not changed.
 ```
 
@@ -164,22 +175,22 @@ have not finished since the last run.
 ## Examples
 
 ```bash
-bin/nm_list_inputs.sh --bids bids/ --results results/ \
+voxnorm list-inputs --bids bids/ --results results/ \
   --joblist-dwi joblist_dwi.txt --joblist-anat joblist_anat.txt
 ```
 
 ```bash
-bin/nm_list_inputs.sh --bids bids/ --results results/ \
+voxnorm list-inputs --bids bids/ --results results/ \
   --joblist-dwi joblist_dwi.txt --joblist-anat joblist_anat.txt \
   --intermediate-template templates/tpl-study
 ```
 
 ```bash
-bin/nm_list_inputs.sh --bids bids/ --results results/ \
+voxnorm list-inputs --bids bids/ --results results/ \
   --joblist-anat joblist_anat.txt --nthreads-anat 4
 ```
 
 ```bash
-bin/nm_list_inputs.sh --cohort my_cohort/ --out inputs.tsv
+voxnorm list-inputs --cohort my_cohort/ --out inputs.tsv
 awk -F'\t' 'NR > 1 && $16 == 1 { print $1, $2 }' inputs.tsv   # ready for steps 0 and 1
 ```

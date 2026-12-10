@@ -362,7 +362,8 @@ reordered tissue matrices, and a whole run on a 40³ grid that writes every
 output. About 4 s:
 
 ```bash
-env/.venv/bin/python src/normative/n03_qc_figures_selftest.py
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n03_qc_figures_selftest.py
 ```
 
 ## n01_transfer_models_selftest.py
@@ -378,5 +379,6 @@ a time). Runs without a model store; the checks that need PCNtoolkit,
 scikit-learn or SciPy are skipped when it is missing:
 
 ```bash
-env/.venv/bin/python src/normative/n01_transfer_models_selftest.py
+apptainer exec --cleanenv container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n01_transfer_models_selftest.py
 ```

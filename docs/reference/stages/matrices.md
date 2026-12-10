@@ -24,7 +24,7 @@ list_inputs.sh --cohort DIR [--out PATH] [--t1-name NAME] [--dwi-name NAME]
 
 With `--bids`, finds each session's inputs with `src/lib/nm_bids.py`,
 the same code steps 0 and 1 use. The implementation behind
-[nm_list_inputs.sh](../cli/nm_list_inputs.md), which `exec`s it
+[voxnorm list-inputs](../cli/nm_list_inputs.md), which `exec`s it
 with all arguments passed through. A diagnostic over raw inputs, outside the
 results-tree chain, so it has no stage number.
 ```

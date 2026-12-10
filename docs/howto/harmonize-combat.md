@@ -1,6 +1,6 @@
 # How to harmonize with ComBat
 
-`bin/nm_3_combat.sh` applies a ComBat prior fit on UK Biobank to
+Step 3, `voxnorm combat`, applies a ComBat prior fit on UK Biobank to
 your cohort's matrices, producing harmonized copies whose scanner and
 protocol effects have been brought onto the UK Biobank scale. This is an
 optional step, run after [step 2](build-matrices.md), for cohorts whose site or
@@ -8,11 +8,11 @@ scanner batch effects need removing before comparison against a UKB-trained
 normative model.
 
 ```bash
-bin/nm_3_combat.sh --demographics demographics.tsv \
-  [--matrices DIR] [--priors DIR] [--marker NAME ...] [--force]
+voxnorm combat --demographics demographics.tsv \
+  --matrices results/.matrices [--priors DIR] [--marker NAME ...] [--force]
 ```
 
-Full option list: [nm_3_combat.sh](../reference/cli/nm_3_combat.md).
+Full option list: [voxnorm combat](../reference/cli/nm_3_combat.md).
 It needs the UK Biobank ComBat priors, which are not bundled; see
 [External assets](../installation.md#external-assets).
 
@@ -99,7 +99,7 @@ Each marker is one Python process that needs about 3 GB of memory and one
 core. To run several at a time, add `--jobs N`:
 
 ```bash
-bin/nm_3_combat.sh --demographics demographics.tsv --matrices .matrices --jobs 7
+voxnorm combat --demographics demographics.tsv --matrices .matrices --jobs 7
 ```
 
 A marker whose `_combat.parquet` already exists is skipped; add `--force` to
@@ -119,7 +119,7 @@ models instead of fitting again:
 3. Run step 3 with `--mode apply`:
 
    ```bash
-   bin/nm_3_combat.sh --mode apply --demographics new_demographics.tsv \
+   voxnorm combat --mode apply --demographics new_demographics.tsv \
      --matrices new/.matrices --models .matrices/combat_models
    ```
 

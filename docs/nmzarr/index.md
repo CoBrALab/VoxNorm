@@ -9,12 +9,13 @@ store and writes the models it fits as stores.
 - [Store format reference](reference/format.md)
 - [The nmzarr format](explanation/design.md)
 
-Run from `src/`:
+In the container, from the repository root:
 
 ```bash
-../env/.venv/bin/python -m nmzarr convert \
-    --models-dir ../data/priors/models_zip \
-    --mask ../templates/tissue/Mask_2mm_dil2.nii.gz \
-    --voxel-index ../templates/UKB/mask_2mm_voxel_index.parquet \
-    --family ukb_blr_synthseg --out ../data/priors/ukb_blr_synthseg.zarr
+apptainer exec --cleanenv -B "$PWD" --pwd /opt/VoxNorm/src container/VoxNorm.sif \
+    /opt/venvs/pipeline/bin/python -m nmzarr convert \
+    --models-dir "$PWD/data/priors/models_zip" \
+    --mask /opt/VoxNorm/templates/tissue/Mask_2mm_dil2.nii.gz \
+    --voxel-index /opt/VoxNorm/templates/UKB/mask_2mm_voxel_index.parquet \
+    --family ukb_blr_synthseg --out "$PWD/data/priors/ukb_blr_synthseg.zarr"
 ```

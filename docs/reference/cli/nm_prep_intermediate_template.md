@@ -1,4 +1,6 @@
-# nm_prep_intermediate_template.sh
+# voxnorm prep-intermediate-template
+
+The `prep-intermediate-template` subcommand of `VoxNorm.sif`. It runs `bin/nm_prep_intermediate_template.sh`.
 
 Build an intermediate template directory from a T1 template, once. The
 script registers the T1 to the UK Biobank T1 template and brings the UKB FA
@@ -7,7 +9,7 @@ Step 1 then takes the directory with `--intermediate-template`. Step 1 only
 reads the directory and never builds it.
 
 ```text
-bin/nm_prep_intermediate_template.sh --t1 <path> --out <dir> \
+voxnorm prep-intermediate-template --t1 <path> --out <dir> \
     [--name <label>] [--mask <path>] [--force]
 ```
 
@@ -115,8 +117,8 @@ To see the overlap, overlay `qc/tpl-<label>_space-UKB_T1w.nii.gz` on
 ## Example
 
 ```bash
-bin/nm_prep_intermediate_template.sh \
+voxnorm prep-intermediate-template \
   --t1 templates/study/study_T1.nii.gz --out derivatives/templates --name study
-bin/nm_1_anat.sh --bids bids/ --id 01 --timepoint 01 --out results/ \
+voxnorm anat --bids bids/ --id 01 --timepoint 01 --out results/ \
   --intermediate-template derivatives/templates/tpl-study
 ```

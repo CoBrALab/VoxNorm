@@ -1,12 +1,12 @@
 # How to preprocess one subject into template space
 
-`bin/nm_1_anat.sh` takes one subject/timepoint's T1, FA and optional MD,
+Step 1, `voxnorm anat`, takes one subject/timepoint's T1, FA and optional MD,
 ICVF, ISOVF and OD maps, and produces every marker resampled into UK
 Biobank template space at 2 mm, plus a SynthSeg tissue segmentation,
 deformation-based morphometry maps and QC images.
 
 ```bash
-bin/nm_1_anat.sh --bids bids/ --id <sub> --timepoint <ses> --out results/ \
+voxnorm anat --bids bids/ --id <sub> --timepoint <ses> --out results/ \
   [--dwi-out results/] \
   [--intermediate-template templates/tpl-study] \
   [--nthreads 4] [--force]
@@ -19,7 +19,7 @@ ICVF, ISOVF and OD from step 0's output for the same session under
 finds; the rules are in [BIDS input rules](../reference/bids.md).
 
 Full option list:
-[nm_1_anat.sh](../reference/cli/nm_1_anat.md).
+[voxnorm anat](../reference/cli/nm_1_anat.md).
 
 ## Without BIDS (flag mode)
 
@@ -27,7 +27,7 @@ For data not in BIDS, or DTI/NODDI maps from your own pipeline, pass the
 images explicitly:
 
 ```bash
-bin/nm_1_anat.sh --id <ID> --timepoint <TP> --out results/ \
+voxnorm anat --id <ID> --timepoint <TP> --out results/ \
   --t1 t1.nii.gz --fa dti_FA.nii.gz \
   [--md dti_MD.nii.gz] \
   [--icvf noddi_ICVF.nii.gz] [--isovf noddi_ISOVF.nii.gz] [--od noddi_OD.nii.gz] \
@@ -42,7 +42,7 @@ about how your cohort codes subjects or visits.
 If a session has a T1 but no DWI, add `--t1-only` and leave out `--fa`:
 
 ```bash
-bin/nm_1_anat.sh --id <ID> --timepoint <TP> --out results/ \
+voxnorm anat --id <ID> --timepoint <TP> --out results/ \
   --t1 t1.nii.gz --t1-only
 ```
 
@@ -60,9 +60,9 @@ never copied into the output folder; each is recorded with its checksum in
 `--force`. A T1 and FA are mandatory: the registration to the template uses
 both channels. The one exception is `--t1-only`, above.
 
-On the host, stage a01 runs SynthSeg from its apptainer image
-({envvar}`NM_SYNTHSEG_SIMG`), so `apptainer` must be on `PATH`. The
-container runs SynthSeg natively.
+The container runs SynthSeg natively. On a native install, stage a01 runs
+it from its Apptainer image ({envvar}`NM_SYNTHSEG_SIMG`), so `apptainer` must
+be on `PATH`.
 
 ## The six stages
 
@@ -113,7 +113,7 @@ it. Every output still ends in UKB space. You need only the template's T1.
 **Once per template**, before you process any subject with it:
 
 ```bash
-bin/nm_prep_intermediate_template.sh \
+voxnorm prep-intermediate-template \
   --t1 study_T1.nii.gz --out templates/ --name study
 ```
 
@@ -134,12 +134,12 @@ template inherits a bad one.
 **Then, for every subject**, give step 1 the directory:
 
 ```bash
-bin/nm_1_anat.sh --bids bids/ --id <sub> --timepoint <ses> --out results/ \
+voxnorm anat --bids bids/ --id <sub> --timepoint <ses> --out results/ \
   --intermediate-template templates/tpl-study
 ```
 
 To put the flag in a joblist, give it to
-[nm_list_inputs.sh](../reference/cli/nm_list_inputs.md) with
+[voxnorm list-inputs](../reference/cli/nm_list_inputs.md) with
 `--joblist-anat`.
 
 Stage a03 registers the subject to the template and composes that with the
@@ -152,7 +152,7 @@ If step 1 stops with "is not a finished intermediate template", run the prep
 command first. If a subject was registered through a different template, or
 without one, step 1 stops; add `--force` to process it again from the start.
 Flags, outputs and re-run behaviour:
-[nm_prep_intermediate_template.sh](../reference/cli/nm_prep_intermediate_template.md).
+[voxnorm prep-intermediate-template](../reference/cli/nm_prep_intermediate_template.md).
 
 ## Resuming, forcing and re-running
 

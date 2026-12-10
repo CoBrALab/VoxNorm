@@ -4,11 +4,18 @@ VoxNorm's interface is a set of command-line scripts and environment
 variables. This reference describes every one of them: neutral facts, with
 the task-oriented guidance in the how-to guides.
 
+Each entry point is a subcommand of the container image, `VoxNorm.sif`.
+Commands are written as `voxnorm <subcommand>`, the shell function from
+[Installation](../installation.md#define-the-voxnorm-command). Each
+subcommand runs one script in `bin/`, the command on a native install.
+
 - **Entry points** are the commands you run. Each processes one subject
   (steps 0 and 1) or the whole cohort (steps 2 to 4), or is a helper.
 - **Stage scripts** are what the entry points call, in order. Each is
   runnable on its own with positional arguments, which is how you parallelise
-  or re-run one piece.
+  or re-run one piece. In the container they are under `/opt/VoxNorm/src/`;
+  run one with `apptainer exec` (see
+  [Run a stage script](../installation.md#run-a-stage-script-or-selftest)).
 - **Naming** gives the rule behind every script, stage, folder and log
   name.
 - **BIDS input rules** describe how `--bids` finds each input in a dataset.

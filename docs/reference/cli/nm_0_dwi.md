@@ -1,4 +1,6 @@
-# nm_0_dwi.sh
+# voxnorm dwi
+
+The `dwi` subcommand of `VoxNorm.sif`. It runs `bin/nm_0_dwi.sh`.
 
 Reconstruct one subject/timepoint of raw diffusion data into the DTI and
 NODDI maps step 1 consumes. See the [user guide](../../howto/dwi-reconstruction.md)
@@ -6,11 +8,11 @@ for the reasoning behind each choice.
 
 ```text
 # BIDS mode (default)
-bin/nm_0_dwi.sh --bids <DIR> --id <sub> --timepoint <ses> --out <DIR> \
+voxnorm dwi --bids <DIR> --id <sub> --timepoint <ses> --out <DIR> \
     [--no-rev] [any flag-mode option, to override the dataset]
 
 # Flag mode (data not in BIDS)
-bin/nm_0_dwi.sh --id <ID> --timepoint <TP> --out <DIR> \
+voxnorm dwi --id <ID> --timepoint <TP> --out <DIR> \
     --dwi <path> --bval <path> --bvec <path> --pe-dir <AP|PA|LR|RL|SI|IS> [--json <path>] \
     [--dwi-rev <path> --bval-rev <path> --bvec-rev <path> --pe-dir-rev <dir> [--json-rev <path>]] \
     [--readout-time <sec>] [--readout-time-rev <sec>] \
@@ -191,7 +193,9 @@ Print usage and exit.
   directions skips NODDI. Each is a
   `WARN` row in `qc/dwi/checks.tsv`. (The no-b0 case is the clean stop
   under Exit status.)
-- **Container:** the SynB0 route is refused inside the VoxNorm container.
+- **Container:** the SynB0 route is refused inside the VoxNorm container. Run
+  those sessions on a
+  [native install](../../installation.md#route-2-native-install).
 
 ## Worker flags
 
@@ -233,19 +237,19 @@ them itself). See [Output layout](../file_formats.md#per-subject-tree).
 From a BIDS dataset; route, directions and readout time come from the data:
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id 01 --timepoint 1 --out results/ --nthreads 16
+voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results/ --nthreads 16
 ```
 
 The same session, forcing SynB0-DISCO although it has a reverse series:
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
+voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
 ```
 
 A session whose sidecars lack `PhaseEncodingDirection`, supplying it:
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id 02 --timepoint 1 --out results/ \
+voxnorm dwi --bids bids/ --id 02 --timepoint 1 --out results/ \
   --dwi bids/sub-02/ses-1/dwi/sub-02_ses-1_dir-PA_dwi.nii.gz --pe-dir PA \
   --dwi-rev bids/sub-02/ses-1/dwi/sub-02_ses-1_dir-AP_dwi.nii.gz --pe-dir-rev AP
 ```
@@ -253,7 +257,7 @@ bin/nm_0_dwi.sh --bids bids/ --id 02 --timepoint 1 --out results/ \
 Flag mode, with a reverse-encoded series:
 
 ```bash
-bin/nm_0_dwi.sh --id s01 --timepoint v1 --out results/ \
+voxnorm dwi --id s01 --timepoint v1 --out results/ \
   --dwi data/s01/dwi.nii.gz --bval data/s01/dwi.bval --bvec data/s01/dwi.bvec --pe-dir PA \
   --dwi-rev data/s01/dwi_rev.nii.gz --bval-rev data/s01/dwi_rev.bval \
   --bvec-rev data/s01/dwi_rev.bvec --pe-dir-rev AP --nthreads 16
@@ -262,7 +266,7 @@ bin/nm_0_dwi.sh --id s01 --timepoint v1 --out results/ \
 Flag mode without one, through SynB0-DISCO:
 
 ```bash
-bin/nm_0_dwi.sh --id s02 --timepoint v1 --out results/ \
+voxnorm dwi --id s02 --timepoint v1 --out results/ \
   --dwi data/s02/dwi.nii.gz --bval data/s02/dwi.bval --bvec data/s02/dwi.bvec \
   --pe-dir AP --t1 data/s02/t1.nii.gz
 ```
@@ -271,6 +275,6 @@ Refit NODDI on a different shell set without re-running `eddy`:
 
 ```bash
 rm results/sub-01/ses-1/logs/.state/done_d05
-bin/nm_0_dwi.sh --bids bids/ --id 01 --timepoint 1 --out results/ \
+voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results/ \
   --noddi-shells 1000,2000
 ```

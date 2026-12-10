@@ -40,6 +40,11 @@
 #   finished session stays in, and its job resumes.
 #   --force lists every ready session regardless.
 #
+#   Run in the container, each joblist line is an `apptainer run --cleanenv`
+#   of the same image (APPTAINER_CONTAINER), with the dataset, the results
+#   folder (or its nearest existing parent) and any intermediate template
+#   bound, so the joblist runs from the host.
+#
 #   --intermediate-template DIR adds the same flag to every --joblist-anat
 #   command, so step 1 registers each subject through that intermediate
 #   template. The template must already be built with
@@ -174,6 +179,14 @@ nm_preflight --stages list_inputs --quiet || exit 1
 
 # --- BIDS mode ----------------------------------------------------------------
 
+# nearest_existing <path>: the path, or its nearest ancestor that exists.
+# apptainer -B needs an existing source; the step creates the rest.
+nearest_existing() {
+  local p=$1
+  while [[ ! -e "${p}" ]]; do p=$(dirname "${p}"); done
+  printf '%s' "${p}"
+}
+
 # list_bids <bids> <out.tsv> <results> <joblist_dwi> <joblist_anat> <step-1 script> <extra step-1 args> <force>
 list_bids() {
   local bids=$1 out=$2 results=$3 jl_dwi=$4 jl_pre=$5 pre_script=$6 pre_extra=${7:-} force=${8:-off}
@@ -191,6 +204,20 @@ list_bids() {
   # Absolute, like the script and dataset paths, so a joblist runs from anywhere.
   [[ -n "${results}" ]] && results=$(realpath -m -- "${results}")
   if ! rows=$(python3 -I "${NM_LIB_DIR}/nm_bids.py" list "${bids}"); then return 1; fi
+
+  # The command each joblist line starts with. In the container, the script
+  # paths exist only inside the image, so each line runs the image instead.
+  local dwi_cmd="${NM_BIN_DIR}/nm_0_dwi.sh" pre_cmd="${NM_BIN_DIR}/${pre_script}"
+  if [[ "${NM_ENV_MODE:-}" == "container" ]]; then
+    local sif="${APPTAINER_CONTAINER:-${SINGULARITY_CONTAINER:-}}" run
+    if [[ -z "${sif}" ]]; then
+      echo "Error: in the container, but APPTAINER_CONTAINER is not set: cannot name the image in the joblists" >&2
+      return 1
+    fi
+    run="apptainer run --cleanenv -B ${bids} -B $(nearest_existing "${results}")"
+    dwi_cmd="${run} ${sif} dwi"
+    pre_cmd="${run}${_intermediate_template:+ -B ${_intermediate_template}} ${sif} anat"
+  fi
 
   mkdir -p "$(dirname "${out}")"
   printf 'id\ttimepoint\tt1\tdwi\tdwi_rev\tpe_dir\tpe_dir_rev\treadout\treadout_rev\tdwi_has_b0\tdwi_route\tcomplete_dwi\tcomplete_anat\tissue\n' > "${out}"
@@ -235,7 +262,7 @@ list_bids() {
         n_dwi_done=$((n_dwi_done + 1))
       elif [[ -n "${jl_dwi}" ]]; then
         printf '%s --bids %s --id %s --timepoint %s --out %s\n' \
-          "${NM_BIN_DIR}/nm_0_dwi.sh" "${bids}" "${sub}" "${ses}" "${results}" >> "${jl_dwi}"
+          "${dwi_cmd}" "${bids}" "${sub}" "${ses}" "${results}" >> "${jl_dwi}"
       fi
     fi
     if [[ "${complete_anat}" == 1 ]]; then
@@ -244,7 +271,7 @@ list_bids() {
         n_pre_done=$((n_pre_done + 1))
       elif [[ -n "${jl_pre}" ]]; then
         printf '%s --bids %s --id %s --timepoint %s --out %s%s\n' \
-          "${NM_BIN_DIR}/${pre_script}" "${bids}" "${sub}" "${ses}" "${results}" "${pre_extra}" >> "${jl_pre}"
+          "${pre_cmd}" "${bids}" "${sub}" "${ses}" "${results}" "${pre_extra}" >> "${jl_pre}"
       fi
     fi
 

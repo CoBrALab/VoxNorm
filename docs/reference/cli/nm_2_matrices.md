@@ -1,10 +1,12 @@
-# nm_2_matrices.sh
+# voxnorm build-matrices
+
+The `build-matrices` subcommand of `VoxNorm.sif`. It runs `bin/nm_2_matrices.sh`.
 
 Build the subject × voxel matrices for a cohort from processed subject trees.
 See the [user guide](../../howto/build-matrices.md).
 
 ```text
-bin/nm_2_matrices.sh [results_root] [--output-dir DIR] [--manifest PATH] [--cores N] [--force]
+voxnorm build-matrices [results_root] [--output-dir DIR] [--manifest PATH] [--cores N] [--force]
 ```
 
 Runs the manifest builder (m01), the cohort QC report (m02), then the matrix
@@ -99,5 +101,5 @@ of that step's log.
 ## Example
 
 ```bash
-bin/nm_2_matrices.sh results/                       # writes results/.matrices/
+voxnorm build-matrices results/                       # writes results/.matrices/
 ```
