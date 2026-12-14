@@ -142,8 +142,7 @@ def iter_row_blocks(path, dtype=np.float64):
     for g in range(pf.metadata.num_row_groups):
         tbl = pf.read_row_group(g)
         arr = np.empty((tbl.num_rows, n_vox), dtype=dtype, order="F")
-        for j, col in enumerate(tbl.columns):
-            arr[:, j] = col.to_numpy()
+        fill_columns(arr, 0, tbl)
         yield arr
 
 
@@ -181,10 +180,15 @@ class VoxelWriter:
         # columns), which on a network file system cost far more than the
         # encoding.
         self._sink = pa.output_stream(self._tmp, buffer_size=WRITE_BUFFER)
-        self._writer = pq.ParquetWriter(
-            self._sink, self.schema, compression="zstd",
-            write_statistics=False, use_dictionary=False,
-            column_encoding="BYTE_STREAM_SPLIT")
+        try:
+            self._writer = pq.ParquetWriter(
+                self._sink, self.schema, compression="zstd",
+                write_statistics=False, use_dictionary=False,
+                column_encoding="BYTE_STREAM_SPLIT")
+        except BaseException:
+            self._sink.close()
+            os.remove(self._tmp)
+            raise
 
     def write(self, block):
         if block.ndim != 2 or block.shape[1] != self.n_vox:
@@ -202,19 +206,24 @@ class VoxelWriter:
     def __exit__(self, exc_type, exc, tb):
         # The buffered sink reports a failed write (a full disk) only when it
         # is flushed: if either close raises, the sink is still closed and
-        # the partial file removed.
-        ok = False
+        # the partial file removed. When the block already raised, an error
+        # from the closes is dropped, so the block's own error propagates.
+        failed = exc_type is not None
         try:
             try:
                 self._writer.close()
             finally:
                 self._sink.close()
-            ok = exc_type is None
+        except Exception:
+            if not failed:
+                failed = True
+                raise
         finally:
-            if ok:
+            if failed:
+                if os.path.exists(self._tmp):
+                    os.remove(self._tmp)
+            else:
                 os.replace(self._tmp, self.path)
-            elif os.path.exists(self._tmp):
-                os.remove(self._tmp)
 
 
 # Rows per row group when write_voxel_matrix writes a whole in-memory matrix

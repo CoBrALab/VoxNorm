@@ -1273,13 +1273,16 @@ def run_transfer_voxel(demo, micro_col, csf_col, wm_col, model, voxel_id,
             return None, None, None
     pred = blr.predict(fitted, X_all, Y_all, be_all, be_cols)
 
-    known_hc = known_level_mask(vox_hc, fitted) if has_hc else None
-    if has_hc and known_hc.any():
+    # Fit metrics over the controls, under fit and extend only: --mode apply
+    # writes no metrics, and with one or two controls the evaluation raises
+    # (a normality test needs three), which would lose the voxel's z.
+    known_hc = (known_level_mask(vox_hc, fitted)
+                if has_hc and mode in FITTING_MODES else None)
+    if known_hc is not None and known_hc.any():
         if not known_hc.all():
             X_hc, Y_hc, be_hc = X_hc[known_hc], Y_hc[known_hc], be_hc[known_hc]
         pred_hc = blr.predict(fitted, X_hc, Y_hc, be_hc, be_cols, evaluate=True)
-        suffix = "_insample" if mode in FITTING_MODES else "_hc"
-        row.update({f"{k}{suffix}": v
+        row.update({f"{k}_insample": v
                     for k, v in blr.evaluate(pred_hc, be_hc, be_cols).items()})
 
     z, yhat, micro = pred["Z"], pred["Yhat"], pred["Y"]

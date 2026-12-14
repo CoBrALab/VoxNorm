@@ -197,8 +197,16 @@ Not a unit of work: every selected voxel runs in one pool of workers.
 Worker processes, one thread each. Default: CPU count minus 2.
 ```
 
+```{option} --per-voxel
+`--mode apply` only. Score every voxel through PCNtoolkit's model objects, as
+`fit` and `extend` do, instead of the apply kernel (`n01_apply_kernel.py`).
+For checking the kernel; the outputs are the same to rounding.
+```
+
 ```{option} --voxels-per-task N
-Voxels per parallel task, amortizing per-task overhead. Default 25.
+Voxels per parallel task, amortizing per-task overhead. Default 25. Not
+used by the apply kernel, whose tasks are the model store's chunks of
+4096 voxels.
 ```
 
 ```{option} --tmp-dir DIR
@@ -236,6 +244,21 @@ the result is stored in `--models-out-dir` and then predicted with. Under
 `fit`, a new model is fitted on the controls alone and stored the same way.
 Under `apply` it is loaded and predicted with directly.
 
+Under `apply`, the apply kernel (`n01_apply_kernel.py`) scores blocks of
+4096 voxels from the model store's arrays, in numpy, with no model objects.
+It does what the per-voxel path does, in the same order: the same rows, the
+MAD trim and support clamp below, the same unknown-level rule, and the
+PCNtoolkit fork's prediction. The z-scores equal the per-voxel path's to
+rounding; the trims, clamps and overhangs are equal. Two cases go to the
+per-voxel path instead:
+
+- a model store whose design the kernel does not implement (another
+  regression, warp, basis, scaler or batch effect): every voxel, with a
+  message that names the difference;
+- a single voxel the kernel cannot score (its stored weights do not match
+  the design in its row, or its posterior precision matrix is singular):
+  that voxel only, after the kernel tasks, with a count printed.
+
 Under `fit`, `n01_design.py` gives the model: the design of the UKB SynthSeg
 training run. Covariates are Age and `log(p + 1e-6)` of probCSF and probWM,
 each with a cubic B-spline basis (4 knots, range expanded by 20% on each
@@ -264,12 +287,15 @@ sample so that a control is fit and scored at the same value:
   confident, meaningless z-score.
 
 The metric columns are named `_insample`: the controls trained the model.
-`apply` fits nothing and writes no metrics; it prints a summary instead
-(scans scored, voxel tally, scans relabelled, scans with age clamped).
+`apply` fits nothing, computes no metrics over the controls and writes none;
+it prints a summary instead (scans scored, voxel tally, scans relabelled,
+scans with age clamped).
 
 Because `extend` and `fit` stamp the exact support range into each model before
-saving it, re-running the same cohort under `--mode apply`
-reproduces the fitting run's matrices bit for bit.
+saving it, re-running the same cohort under `--mode apply --per-voxel`
+reproduces the fitting run's matrices bit for bit. With the apply kernel,
+the outside-range matrices are the same and a z-score can differ in its last
+bit.
 
 ## n03_qc_figures.py
 
@@ -341,12 +367,15 @@ env/.venv/bin/python src/normative/n03_qc_figures_selftest.py
 
 ## n01_transfer_models_selftest.py
 
-112 checks over the pure helpers (chunk arithmetic, `--n-synthesized`
+162 checks over the pure helpers (chunk arithmetic, `--n-synthesized`
 resolution, demographics validation, matrix alignment, voxel selection,
-assembly of the task files into matrices and the per-scan z statistics, the
-MAD trim, support ranges, covariate clamping and its control-sample
-exemption, mode resolution, the extended-store path round-trip, the UKB batch
-remap, and the batch-level rules). Runs without PCNtoolkit or a model store:
+assembly of the task files into matrices and the per-scan z statistics,
+`VoxelWriter` cleanup after an error, the MAD trim, support ranges,
+covariate clamping and its control-sample exemption, mode resolution, the
+extended-store path round-trip, the UKB batch remap, the batch-level rules,
+`--cv`, the `fit` design, and the apply kernel against voxels scored one at
+a time). Runs without a model store; the checks that need PCNtoolkit,
+scikit-learn or SciPy are skipped when it is missing:
 
 ```bash
 env/.venv/bin/python src/normative/n01_transfer_models_selftest.py
