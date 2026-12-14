@@ -240,10 +240,12 @@ From a BIDS dataset; route, directions and readout time come from the data:
 voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results/ --nthreads 16
 ```
 
-The same session, forcing SynB0-DISCO although it has a reverse series:
+The same session, forcing SynB0-DISCO although it has a reverse series. The
+SynB0 route needs a native install, so this example and the next SynB0 one
+call `bin/nm_0_dwi.sh`:
 
 ```bash
-voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
+bin/nm_0_dwi.sh --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
 ```
 
 A session whose sidecars lack `PhaseEncodingDirection`, supplying it:
@@ -263,10 +265,10 @@ voxnorm dwi --id s01 --timepoint v1 --out results/ \
   --bvec-rev data/s01/dwi_rev.bvec --pe-dir-rev AP --nthreads 16
 ```
 
-Flag mode without one, through SynB0-DISCO:
+Flag mode without one, through SynB0-DISCO (native install):
 
 ```bash
-voxnorm dwi --id s02 --timepoint v1 --out results/ \
+bin/nm_0_dwi.sh --id s02 --timepoint v1 --out results/ \
   --dwi data/s02/dwi.nii.gz --bval data/s02/dwi.bval --bvec data/s02/dwi.bvec \
   --pe-dir AP --t1 data/s02/t1.nii.gz
 ```
