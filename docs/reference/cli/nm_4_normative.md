@@ -310,7 +310,9 @@ voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
   --marker MD --n-jobs 32
 ```
 
-Score against the untouched UKB priors instead:
+Score against the untouched UKB priors instead. The path below is where the
+container keeps them; on a native install, give the path to your copy of the
+priors store:
 
 ```bash
 voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \

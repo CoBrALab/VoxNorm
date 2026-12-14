@@ -51,7 +51,16 @@ because Apptainer can bind only a folder that exists) and, for
 `--joblist-anat`, the `--intermediate-template` folder. It does not bind the
 priors image, which steps 0 and 1 do not use, or the targets of links in the
 dataset: add those with `APPTAINER_BIND`. On a native install, each line
-calls `bin/nm_0_dwi.sh` or `bin/nm_1_anat.sh`.
+calls `bin/nm_0_dwi.sh` or `bin/nm_1_anat.sh`. Paths in a line are
+shell-quoted.
+
+In the container, the lister stops if `--bids`, `--results` or
+`--intermediate-template` is not on a folder bound into the container, because
+the line could then not name it on the host. It also stops if the folder to
+bind contains `,` or `:`, which `apptainer -B` cannot bind. Sessions on the
+`synb0` route are left out of `--joblist-dwi`, because step 0 cannot run that
+route in the container; the summary lists them. Their `--joblist-anat` lines
+stay.
 
 A session whose step already ran to completion under `--results` is also left
 out of that step's joblist. The two steps are checked separately. A step ran

@@ -187,14 +187,34 @@ nearest_existing() {
   printf '%s' "${p}"
 }
 
+# bind_source <path> <option>: the host directory a joblist line binds for
+# <path>. Inside the container a path is the same on the host only if it sits
+# on a bind mount; a path that resolves into the image (same device as /)
+# would make every line bind the wrong host directory, or /. apptainer -B
+# also splits on "," (between binds) and ":" (source:destination).
+bind_source() {
+  local p=$1 opt=$2 src
+  src=$(nearest_existing "${p}")
+  if [[ "${src}" == "/" || "$(stat -c %d -- "${src}")" == "$(stat -c %d /)" ]]; then
+    echo "Error: ${opt} ${p} is not on a directory bound into the container, so the" >&2
+    echo "       joblist cannot name it on the host. Bind its parent (apptainer -B) and rerun." >&2
+    return 1
+  fi
+  if [[ "${src}" == *[,:]* ]]; then
+    echo "Error: ${opt} ${src} contains ',' or ':', which apptainer -B cannot bind" >&2
+    return 1
+  fi
+  printf '%s' "${src}"
+}
+
 # list_bids <bids> <out.tsv> <results> <joblist_dwi> <joblist_anat> <step-1 script> <extra step-1 args> <force>
 list_bids() {
   local bids=$1 out=$2 results=$3 jl_dwi=$4 jl_pre=$5 pre_script=$6 pre_extra=${7:-} force=${8:-off}
   local rows sub ses dwi dwi_rev route bval pe pe_rev ro ro_rev t1 issue
   local has_b0 complete_dwi complete_anat pe_dir pe_dir_rev
   local n_total=0 n_topup=0 n_synb0=0 n_dwi=0 n_pre=0
-  local n_dwi_done=0 n_pre_done=0 tp_root
-  local -a issues=()
+  local n_dwi_done=0 n_pre_done=0 n_dwi_host=0 tp_root in_container=0
+  local -a issues=() host_only=()
 
   if ! bids=$(nm_bids_root "${bids}"); then return 1; fi
   if [[ ( -n "${jl_dwi}" || -n "${jl_pre}" ) && -z "${results}" ]]; then
@@ -207,16 +227,25 @@ list_bids() {
 
   # The command each joblist line starts with. In the container, the script
   # paths exist only inside the image, so each line runs the image instead.
-  local dwi_cmd="${NM_BIN_DIR}/nm_0_dwi.sh" pre_cmd="${NM_BIN_DIR}/${pre_script}"
-  if [[ "${NM_ENV_MODE:-}" == "container" ]]; then
-    local sif="${APPTAINER_CONTAINER:-${SINGULARITY_CONTAINER:-}}" run
+  # Paths are shell-quoted (%q) so a space cannot split a line.
+  local dwi_cmd pre_cmd
+  dwi_cmd=$(printf '%q' "${NM_BIN_DIR}/nm_0_dwi.sh")
+  pre_cmd=$(printf '%q' "${NM_BIN_DIR}/${pre_script}")
+  if [[ "${NM_ENV_MODE:-}" == "container" && ( -n "${jl_dwi}" || -n "${jl_pre}" ) ]]; then
+    in_container=1
+    local sif="${APPTAINER_CONTAINER:-${SINGULARITY_CONTAINER:-}}" run b_bids b_results b_it=""
     if [[ -z "${sif}" ]]; then
       echo "Error: in the container, but APPTAINER_CONTAINER is not set: cannot name the image in the joblists" >&2
       return 1
     fi
-    run="apptainer run --cleanenv -B ${bids} -B $(nearest_existing "${results}")"
-    dwi_cmd="${run} ${sif} dwi"
-    pre_cmd="${run}${_intermediate_template:+ -B ${_intermediate_template}} ${sif} anat"
+    b_bids=$(bind_source "${bids}" --bids) || return 1
+    b_results=$(bind_source "${results}" --results) || return 1
+    if [[ -n "${_intermediate_template}" ]]; then
+      b_it=$(bind_source "${_intermediate_template}" --intermediate-template) || return 1
+    fi
+    run=$(printf 'apptainer run --cleanenv -B %q -B %q' "${b_bids}" "${b_results}")
+    dwi_cmd=$(printf '%s %q dwi' "${run}" "${sif}")
+    pre_cmd=$(printf '%s%s %q anat' "${run}" "${b_it:+ -B $(printf '%q' "${b_it}")}" "${sif}")
   fi
 
   mkdir -p "$(dirname "${out}")"
@@ -260,8 +289,12 @@ list_bids() {
       n_dwi=$((n_dwi + 1))
       if [[ -n "${jl_dwi}" && "${force}" != "on" && -f "${tp_root}/${NM_SUBDIR_STATE}/done_d05" ]]; then
         n_dwi_done=$((n_dwi_done + 1))
+      elif [[ -n "${jl_dwi}" && "${in_container}" == 1 && "${route}" == "synb0" ]]; then
+        # Step 0 refuses the SynB0 route in the container: run it on the host.
+        n_dwi_host=$((n_dwi_host + 1))
+        host_only+=("${sub}/${ses}")
       elif [[ -n "${jl_dwi}" ]]; then
-        printf '%s --bids %s --id %s --timepoint %s --out %s\n' \
+        printf '%s --bids %q --id %q --timepoint %q --out %q\n' \
           "${dwi_cmd}" "${bids}" "${sub}" "${ses}" "${results}" >> "${jl_dwi}"
       fi
     fi
@@ -270,7 +303,7 @@ list_bids() {
       if [[ -n "${jl_pre}" && "${force}" != "on" && -f "${tp_root}/${NM_SUBDIR_STATE}/done_a06" ]]; then
         n_pre_done=$((n_pre_done + 1))
       elif [[ -n "${jl_pre}" ]]; then
-        printf '%s --bids %s --id %s --timepoint %s --out %s%s\n' \
+        printf '%s --bids %q --id %q --timepoint %q --out %q%s\n' \
           "${pre_cmd}" "${bids}" "${sub}" "${ses}" "${results}" "${pre_extra}" >> "${jl_pre}"
       fi
     fi
@@ -283,7 +316,7 @@ list_bids() {
   done < <(tail -n +2 <<< "${rows}")
 
   echo "Wrote $(nm_rel "${out}")"
-  [[ -n "${jl_dwi}" ]] && echo "Wrote $(nm_rel "${jl_dwi}") ($((n_dwi - n_dwi_done)) commands$(skipped_note "${n_dwi_done}" "${results}"))"
+  [[ -n "${jl_dwi}" ]] && echo "Wrote $(nm_rel "${jl_dwi}") ($((n_dwi - n_dwi_done - n_dwi_host)) commands$(skipped_note "${n_dwi_done}" "${results}"))"
   [[ -n "${jl_pre}" ]] && echo "Wrote $(nm_rel "${jl_pre}") ($((n_pre - n_pre_done)) commands$(skipped_note "${n_pre_done}" "${results}"))"
   echo ""
   echo "=== Summary ==="
@@ -297,6 +330,14 @@ list_bids() {
     echo "Sessions with an issue (${#issues[@]}; left out of any joblist):"
     printf '  %s\n' "${issues[@]:0:20}"
     if ((${#issues[@]} > 20)); then echo "  ... (${#issues[@]} total, see the issue column of $(nm_rel "${out}"))"; fi
+  fi
+  if ((${#host_only[@]} > 0)); then
+    echo ""
+    echo "SynB0-route sessions left out of $(nm_rel "${jl_dwi}") (${#host_only[@]}): step 0 cannot"
+    echo "run them in the container. Run bin/nm_0_dwi.sh for them on a native install"
+    echo "(see container/README.md); their step-1 lines stay in the anat joblist."
+    printf '  %s\n' "${host_only[@]:0:20}"
+    if ((${#host_only[@]} > 20)); then echo "  ... (${#host_only[@]} total, dwi_route synb0 in $(nm_rel "${out}"))"; fi
   fi
 }
 
@@ -348,7 +389,7 @@ if [[ -n "${_intermediate_template}" ]]; then
   # template (the same read-only check step 1 runs). Absolute, like the other
   # joblist paths, so a joblist runs from anywhere.
   _intermediate_template=$(nm_intermediate_template_resolve "${_intermediate_template}") || exit 1
-  _anat_extra=" --intermediate-template ${_intermediate_template}"
+  _anat_extra=$(printf ' --intermediate-template %q' "${_intermediate_template}")
 fi
 
 # --nthreads-anat: only for a step-1 joblist. Checked here with step 1's own
