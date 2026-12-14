@@ -201,8 +201,8 @@ it. See [File formats](file_formats.md#the-voxel-index-table).
 
 ```{envvar} NM_COMBAT_PRIORS_DIR
 Directory of `prior_<marker>_c<N>.json` files. Default:
-`<NM_DATA_DIR>/priors/synthseg_mincprep/combat_priors`.
-Not bundled.
+`<NM_DATA_DIR>/priors/synthseg_mincprep/combat_priors`; in the container,
+`/opt/nm_priors/combat_priors` (from the priors image). Not bundled.
 ```
 
 ```{envvar} NM_NM_PRIORS_DIR
@@ -210,7 +210,8 @@ The SynthSeg-family UKB models: one nmzarr store (format 0.3, a folder whose
 name ends in `.zarr`) for every marker, about 0.75 GB per marker.
 `python -m nmzarr convert` makes it from the training run's
 `Models_n<MARKER>_c<CHUNK>.zip` archives. Default:
-`<NM_DATA_DIR>/priors/synthseg_mincprep/models_v03.zarr`. Not bundled.
+`<NM_DATA_DIR>/priors/synthseg_mincprep/models_v03.zarr`; in the container,
+`/opt/nm_priors/models_v03.zarr` (from the priors image). Not bundled.
 ```
 
 ```{envvar} NM_SYNB0_SIF

@@ -57,7 +57,12 @@ shell-quoted.
 In the container, the lister stops if `--bids`, `--results` or
 `--intermediate-template` is not on a folder bound into the container, because
 the line could then not name it on the host. It also stops if the folder to
-bind contains `,` or `:`, which `apptainer -B` cannot bind. Sessions on the
+bind is not a directory, or contains `,` or `:`, which `apptainer -B` cannot
+bind. Each bind must keep the same path on the host and in the container
+(`-B /data`, as `voxnorm` binds `-B "$PWD"`, not `-B /data:/mnt`): the lister
+cannot detect a remapped bind, and the joblist would name the container path.
+If the image runs under `singularity` (only `SINGULARITY_CONTAINER` is set),
+the lines call `singularity run`. Sessions on the
 `synb0` route are left out of `--joblist-dwi`, because step 0 cannot run that
 route in the container; the summary lists them. Their `--joblist-anat` lines
 stay.
@@ -172,6 +177,10 @@ argument passed through; there are no worker-only flags.
   a directory that is not a finished template. Nothing is written.
 - `1` `--nthreads-anat` given without `--joblist-anat`, or with a value that
   is not a positive integer. Nothing is written.
+- `1` in the container, with a joblist flag: `APPTAINER_CONTAINER` (and
+  `SINGULARITY_CONTAINER`) is not set; `--bids`, `--results` or
+  `--intermediate-template` is not on a bound folder; or the folder to bind
+  is not a directory or contains `,` or `:`.
 
 `-h`/`--help` exits 0.
 

@@ -189,13 +189,18 @@ nearest_existing() {
 
 # bind_source <path> <option>: the host directory a joblist line binds for
 # <path>. Inside the container a path is the same on the host only if it sits
-# on a bind mount; a path that resolves into the image (same device as /)
-# would make every line bind the wrong host directory, or /. apptainer -B
-# also splits on "," (between binds) and ":" (source:destination).
+# on a bind mount that keeps its path (-B /a, not -B /a:/b); a path that
+# resolves into the image (same device as /) would make every line bind the
+# wrong host directory, or /. The device check cannot see a remapped bind.
+# apptainer -B also splits on "," (between binds) and ":" (source:destination).
 bind_source() {
   local p=$1 opt=$2 src
   src=$(nearest_existing "${p}")
-  if [[ "${src}" == "/" || "$(stat -c %d -- "${src}")" == "$(stat -c %d /)" ]]; then
+  if [[ ! -d "${src}" ]]; then
+    echo "Error: ${opt} ${p}: ${src} exists and is not a directory" >&2
+    return 1
+  fi
+  if [[ "${src}" == "/" || "$(stat -L -c %d -- "${src}")" == "$(stat -L -c %d /)" ]]; then
     echo "Error: ${opt} ${p} is not on a directory bound into the container, so the" >&2
     echo "       joblist cannot name it on the host. Bind its parent (apptainer -B) and rerun." >&2
     return 1
@@ -233,19 +238,35 @@ list_bids() {
   pre_cmd=$(printf '%q' "${NM_BIN_DIR}/${pre_script}")
   if [[ "${NM_ENV_MODE:-}" == "container" && ( -n "${jl_dwi}" || -n "${jl_pre}" ) ]]; then
     in_container=1
-    local sif="${APPTAINER_CONTAINER:-${SINGULARITY_CONTAINER:-}}" run b_bids b_results b_it=""
-    if [[ -z "${sif}" ]]; then
+    # The runtime that set the variable runs the joblist line too.
+    local sif runtime binds b_it="" b
+    local -a bind_list=()
+    if [[ -n "${APPTAINER_CONTAINER:-}" ]]; then
+      sif=${APPTAINER_CONTAINER} runtime=apptainer
+    elif [[ -n "${SINGULARITY_CONTAINER:-}" ]]; then
+      sif=${SINGULARITY_CONTAINER} runtime=singularity
+    else
       echo "Error: in the container, but APPTAINER_CONTAINER is not set: cannot name the image in the joblists" >&2
       return 1
     fi
-    b_bids=$(bind_source "${bids}" --bids) || return 1
-    b_results=$(bind_source "${results}" --results) || return 1
+    b=$(bind_source "${bids}" --bids) || return 1
+    bind_list+=("${b}")
+    b=$(bind_source "${results}" --results) || return 1
+    bind_list+=("${b}")
     if [[ -n "${_intermediate_template}" ]]; then
       b_it=$(bind_source "${_intermediate_template}" --intermediate-template) || return 1
     fi
-    run=$(printf 'apptainer run --cleanenv -B %q -B %q' "${b_bids}" "${b_results}")
-    dwi_cmd=$(printf '%s %q dwi' "${run}" "${sif}")
-    pre_cmd=$(printf '%s%s %q anat' "${run}" "${b_it:+ -B $(printf '%q' "${b_it}")}" "${sif}")
+    # Bind each folder once: --results may not exist yet inside --bids, so
+    # both resolve to the same folder. The template binds only for step 1.
+    binds=""
+    for b in "${bind_list[@]}"; do
+      [[ " ${binds} " == *" -B $(printf '%q' "${b}") "* ]] || binds+=" -B $(printf '%q' "${b}")"
+    done
+    dwi_cmd=$(printf '%s run --cleanenv%s %q dwi' "${runtime}" "${binds}" "${sif}")
+    if [[ -n "${b_it}" && " ${binds} " != *" -B $(printf '%q' "${b_it}") "* ]]; then
+      binds+=" -B $(printf '%q' "${b_it}")"
+    fi
+    pre_cmd=$(printf '%s run --cleanenv%s %q anat' "${runtime}" "${binds}" "${sif}")
   fi
 
   mkdir -p "$(dirname "${out}")"
@@ -335,7 +356,8 @@ list_bids() {
     echo ""
     echo "SynB0-route sessions left out of $(nm_rel "${jl_dwi}") (${#host_only[@]}): step 0 cannot"
     echo "run them in the container. Run bin/nm_0_dwi.sh for them on a native install"
-    echo "(see container/README.md); their step-1 lines stay in the anat joblist."
+    echo "(see docs/installation.md and external/README_SYNB0.md)."
+    [[ -n "${jl_pre}" ]] && echo "Their step-1 lines stay in $(nm_rel "${jl_pre}")."
     printf '  %s\n' "${host_only[@]:0:20}"
     if ((${#host_only[@]} > 20)); then echo "  ... (${#host_only[@]} total, dwi_route synb0 in $(nm_rel "${out}"))"; fi
   fi
