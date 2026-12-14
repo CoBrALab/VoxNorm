@@ -93,7 +93,7 @@ QC images share.
 
 :Requires: `<study_path>/<subject>/` with the shell-subsetted `dwi.nii.gz`, `mask.nii.gz` and the gradient files; optionally `DIPY_HOME`
 :Tools: the DWI Python environment ({envvar}`NM_DWI_VENV`), `dmri-amico`
-:Writes: `noddi_ICVF.nii.gz`, `noddi_ISOVF.nii.gz`, `noddi_OD.nii.gz` and AMICO's raw output under `<output_path>`; AMICO's rotation-matrix file under `DIPY_HOME` (default `<study_path>/dipy_home`)
+:Writes: `noddi_ICVF.nii.gz`, `noddi_ISOVF.nii.gz`, `noddi_OD.nii.gz` and AMICO's raw output under `<output_path>`; AMICO's rotation-matrix file under `DIPY_HOME` (`<study_path>/dipy_home` when `DIPY_HOME` is unset or empty)
 :QC checks: none
 
 The Python worker d05 runs inside the DWI environment. Accepts both older

@@ -4,8 +4,10 @@
 Expects <study_path>/<subject>/ to already contain the shell-subsetted
 dwi.nii.gz and its mask.nii.gz, matching the bval/bvec passed in.
 
-AMICO reads its rotation matrices from DIPY_HOME. If DIPY_HOME is unset, it is
-set to <study_path>/dipy_home, so that parallel runs never share one folder.
+AMICO reads its rotation matrices from DIPY_HOME. If DIPY_HOME is unset or
+empty, it is set to <study_path>/dipy_home. AMICO writes the rotation-matrix
+file in place, so parallel runs that share one DIPY_HOME can race: give each
+run its own, or create the file before the runs start.
 
 Usage: d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
 """
@@ -66,7 +68,8 @@ def main():
     shells = [float(b) for b in sys.argv[6].split(",")]
 
     # DIPY reads DIPY_HOME when it is imported, so set it before importing amico.
-    os.environ.setdefault("DIPY_HOME", os.path.join(study_path, "dipy_home"))
+    if not os.environ.get("DIPY_HOME"):
+        os.environ["DIPY_HOME"] = os.path.join(study_path, "dipy_home")
     os.makedirs(os.environ["DIPY_HOME"], exist_ok=True)
     import amico
     import amico.lut
