@@ -59,9 +59,11 @@ session with the same settings; the range gives both runs.
 
 | step | wall | peak memory | mean cores |
 |---|---|---|---|
-| 2 build matrices | 26 s | 10.0 GB | 2.9 |
-| 3 ComBat `--mode fit` | 99 s | 1.8 GB | 1.9 |
-| 3 ComBat `--mode apply` | 83 s | 1.8 GB | 1.8 |
+| 2 build matrices | 23 s | 10.6 GB | 3.3 |
+| 3 ComBat `--mode fit` | 91 s | 1.8 GB | 1.9 |
+| 3 ComBat `--mode apply` | 77 s | 1.8 GB | 1.8 |
+
+ComBat runs one marker at a time (`--jobs 1`): about 12 s per marker.
 
 ## Step 4: normative models
 
@@ -72,17 +74,32 @@ every voxel and take longer.
 
 | mode | wall | peak memory | mean cores |
 |---|---|---|---|
-| `--mode extend` | 35 min | 10.3 GB | 7.5 |
-| `--mode fit` | 29 min | 10.2 GB | 7.5 |
-| `--mode apply` | 33 s | 4.5 GB | 3.6 |
+| `--mode extend` | 34 min | 10.4 GB | 7.6 |
+| `--mode fit` | 29 min | 10.1 GB | 7.6 |
+| `--mode apply` | 31 s | 4.4 GB | 3.9 |
 | `--mode apply`, one scan | 21 s | 4.5 GB | 2.7 |
 
 Under extend and fit, stage n01 (model fitting and scoring) takes 95% of
-the time and uses 6.6–7.4 GB, and the QC figures (n03) set the peak.
+the time and uses 6.1–6.9 GB, and the QC figures (n03) set the peak.
 `--mode apply` fits nothing: n01 scores every voxel in about 2 s for one
 scan and 8 s for 200. Reading and writing the matrices takes most of the
 rest, and does not depend on the number of scans. The z-score volumes
 (n02) for 200 scans take 10 s.
+
+### One scan, five markers
+
+`--mode apply` on one scan with FA, MD, ICVF, ISOVF and OD, against the UK
+Biobank priors: 98 s in all, 3.8 GB peak memory, 2.8 mean cores. Each
+marker takes about 12 s in n01 and 7 s in n02. Each marker is a separate
+n01 run, and each run reads its own matrix and the two tissue matrices.
+
+| marker | n01 | n02 |
+|---|---|---|
+| FA | 14 s | 6 s |
+| MD | 12 s | 8 s |
+| ICVF | 12 s | 7 s |
+| ISOVF | 12 s | 7 s |
+| OD | 12 s | 7 s |
 
 ## Scaling
 
