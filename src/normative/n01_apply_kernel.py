@@ -2,9 +2,9 @@
 
 Used by n01_transfer_models.py under --mode apply. The per-voxel path
 (prepare_voxel_frames, n01_store.docs, n01_blr.predict) builds pandas frames
-and PCNtoolkit objects for every voxel, about 6 ms per voxel whatever the
-number of scans. Applying a stored model needs none of that: this module
-scores a block of voxels at once from the store's arrays, in numpy only.
+and PCNtoolkit objects for every voxel, whatever the number of scans.
+Applying a stored model needs none of that: this module scores a block of
+voxels at once from the store's arrays, in numpy only.
 
 For each voxel and scan it does what the per-voxel path does, in the same
 order:
@@ -36,15 +36,17 @@ order:
 
 The z-scores equal the per-voxel path's to rounding (the solves and dot
 products sum in another order); the trims, clamps and overhangs are the same
-operations on the same numbers. Voxels whose design this module does not
-recognise (design_problems) are scored on the per-voxel path instead.
+operations on the same numbers. A store whose design this module does not
+implement (design_problems) is scored on the per-voxel path. So is a single
+voxel the kernel cannot score: one whose weights do not match the design its
+row describes (n_weights, n_var_weights, be_map), or whose A cannot be
+solved. score_block marks such a voxel with status 3 and writes nothing for
+it, and n01 scores it voxel by voxel after the kernel tasks.
 
-The module imports numpy only, so a worker process starts in well under a
-second.
+The module imports numpy only, so a worker process starts quickly.
 """
 
 import pickle
-import sys
 import time
 import warnings
 
@@ -221,6 +223,27 @@ def mad_clip(values, ref):
     return np.where(values < lo, lo, np.where(values > hi, hi, values))
 
 
+def _solve(A, B):
+    """np.linalg.solve(A, B) over a stack, and which matrices were singular.
+
+    One singular A makes the stacked solve raise for the whole stack; the
+    stack is then solved one matrix at a time, and a singular one gives NaN
+    and failed True.
+    """
+    failed = np.zeros(A.shape[0], dtype=bool)
+    try:
+        return np.linalg.solve(A, B), failed
+    except np.linalg.LinAlgError:
+        pass
+    sol = np.full(B.shape, np.nan)
+    for k in range(A.shape[0]):
+        try:
+            sol[k] = np.linalg.solve(A[k], B[k])
+        except np.linalg.LinAlgError:
+            failed[k] = True
+    return sol, failed
+
+
 # ---------------------------------------------------------------------------
 # The block scorer
 # ---------------------------------------------------------------------------
@@ -233,9 +256,11 @@ def score_block(rows, y32, csf32, wm32, ctx):
     y32, csf32, wm32: (n, V) marker and tissue matrix columns; ctx:
     cohort_context(). Returns a dict:
       status      (V,) 0 scored, 1 skipped (no row to score), 2 no model,
-                  3 error (the design does not add up)
+                  3 not scored here: the weights do not match the design,
+                  or A cannot be solved (for the per-voxel path)
       z, csf_out, wm_out   (V, n) float64, NaN where not scored
       age_excess  (V, n), 0 where not scored
+    A voxel with status other than 0 has every output NaN (age_excess 0).
       n_unknown   (V,) rows left out because the model lacks their level
     """
     n, V = y32.shape
@@ -311,16 +336,6 @@ def score_block(rows, y32, csf32, wm32, ctx):
                   | np.any([w < 0 for w in widths], axis=0)))
     status = np.where(bad & (status == 0), 3, status)
     todo = np.flatnonzero(status == 0)
-    if todo.size == 0:
-        return {"status": status, "z": z, "csf_out": out["probCSF"],
-                "wm_out": out["probWM"], "age_excess": age_excess, "n_unknown": n_unknown}
-
-    # Outputs that do not need the model's weights.
-    for c in TISSUE:
-        if c in covs:
-            j = covs.index(c)
-            out[c] = np.where(scored & used[:, j:j + 1], excess[c], np.nan)
-    age_excess = np.where(scored, excess["Age"], 0.0)
 
     hyp = np.asarray(rows["hyp"], dtype=np.float64)
     outsc = np.asarray(rows["outscaler"], dtype=np.float64)
@@ -384,7 +399,8 @@ def score_block(rows, y32, csf32, wm32, ctx):
         A[:, iu[0], iu[1]] = a_triu[g]
         A[:, iu[1], iu[0]] = a_triu[g]
         A = A[:, :d, :d]
-        sol = np.linalg.solve(A, np.swapaxes(Phi, 1, 2))           # (G, d, n)
+        sol, failed = _solve(A, np.swapaxes(Phi, 1, 2))            # (G, d, n)
+        status[g[failed]] = 3
         quad = np.einsum("gnd,gdn->gn", Phi, sol)
         mu = np.einsum("gnd,gd->gn", Phi, m_all[g, :d])
         s2 = 1 / beta + quad
@@ -394,7 +410,16 @@ def score_block(rows, y32, csf32, wm32, ctx):
         ys = (y[g] - outsc[g, 0][:, None]) / outsc[g, 1][:, None]
         with np.errstate(invalid="ignore", over="ignore"):
             zz = (np.sinh(b * np.arcsinh(ys) - a) - mu) / np.sqrt(s2)
-        z[g] = np.where(ok, zz, np.nan)
+        z[g] = np.where(ok & ~failed[:, None], zz, np.nan)
+
+    # The outputs that do not need the weights, for the voxels scored here
+    # only: a status-3 voxel gets all of its outputs from the per-voxel path.
+    done = scored & (status == 0)[:, None]
+    for c in TISSUE:
+        if c in covs:
+            j = covs.index(c)
+            out[c] = np.where(done & used[:, j:j + 1], excess[c], np.nan)
+    age_excess = np.where(done, excess["Age"], 0.0)
 
     return {"status": status, "z": z, "csf_out": out["probCSF"], "wm_out": out["probWM"],
             "age_excess": age_excess, "n_unknown": n_unknown}
@@ -404,7 +429,9 @@ def score_block(rows, y32, csf32, wm32, ctx):
 # The joblib task
 # ---------------------------------------------------------------------------
 
-STATUS_NAMES = ("ok", "skipped", "no_model", "error")
+# Status 3 is not a final status: run_voxels scores these voxels again on the
+# per-voxel path, which gives them "ok", "skipped" or "error".
+STATUS_NAMES = ("ok", "skipped", "no_model", "per_voxel")
 
 
 def store_blocks(lo, hi):
@@ -432,7 +459,9 @@ def score_task(i0, i1, lo, store, ctx_path, task_dir, metrics, micro_c, csf_c, w
     store. The same contract as n01's _worker_batch under --mode apply:
     returns (results, age_count, age_max, None, None, task file, seconds),
     where results holds (i, row, status, False) per voxel and row carries
-    the voxel's n_unknown_level for the summary.
+    the voxel's n_unknown_level for the summary. i is the voxel's index in
+    the store (not relative to lo), so that run_voxels can send a
+    "per_voxel" voxel to the per-voxel path.
     """
     import n01_matrix_io
 
@@ -457,13 +486,9 @@ def score_task(i0, i1, lo, store, ctx_path, task_dir, metrics, micro_c, csf_c, w
             staged[k] = by_metric[m]
     out = []
     for j, s in enumerate(res["status"]):
-        i = i0 + j
-        row = ({"vox": lo + i, "n_unknown_level": int(res["n_unknown"][j])}
-               if s == 0 else None)
-        out.append((i, row, STATUS_NAMES[s], False))
-        if s == 3:
-            print(f"  voxel {lo + i}: the stored model's weights do not match its "
-                  "design (n_weights, n_var_weights or be_map)", file=sys.stderr)
+        v = lo + i0 + j
+        row = {"vox": v, "n_unknown_level": int(res["n_unknown"][j])} if s == 0 else None
+        out.append((v, row, STATUS_NAMES[s], False))
     age = res["age_excess"]
     age_count = (age != 0).sum(axis=0).astype(np.int64)
     age_max = np.abs(age).max(axis=0) if age.size else np.zeros(n)

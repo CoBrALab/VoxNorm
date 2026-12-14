@@ -915,6 +915,35 @@ def test_apply_kernel():
     check("kernel: trims, clamps and overhangs equal the reference", same_excess)
     check("kernel: the old scan is clamped", res["age_excess"][0, 6] > 0)
 
+    # A voxel the kernel cannot score (a singular A, or weights that do not
+    # match its design) goes to the per-voxel path: status 3, no outputs at
+    # all, and the other voxels unchanged.
+    def unscored(r, v):
+        return (np.isnan(r["z"][v]).all() and np.isnan(r["csf_out"][v]).all()
+                and np.isnan(r["wm_out"][v]).all() and not r["age_excess"][v].any())
+
+    def same_as_res(r, voxels):
+        return all(np.array_equal(r[k][voxels], res[k][voxels], equal_nan=True)
+                   for k in ("z", "csf_out", "wm_out", "age_excess"))
+
+    sing = {**rows, "A_triu": rows["A_triu"].copy()}
+    sing["A_triu"][1] = 0.0
+    r = K.score_block(sing, y, csf, wm, ctx)
+    check("kernel: a singular A is left to the per-voxel path",
+          list(r["status"]) == [0, 3, 0, 2, 0], str(r["status"]))
+    check("kernel: a singular voxel has no outputs, the others are unchanged",
+          unscored(r, 1) and same_as_res(r, [0, 2, 3, 4]))
+    mism = {**rows, "n_weights": rows["n_weights"].copy()}
+    mism["n_weights"][2] += 1
+    r = K.score_block(mism, y, csf, wm, ctx)
+    check("kernel: weights that do not match the design are left to the per-voxel path",
+          list(r["status"]) == [0, 0, 3, 2, 0] and unscored(r, 2)
+          and same_as_res(r, [0, 1, 3, 4]), str(r["status"]))
+    one = {k: v[2:3] for k, v in mism.items()}
+    r = K.score_block(one, y[:, 2:3], csf[:, 2:3], wm[:, 2:3], ctx)
+    check("kernel: a block with no voxel to score has no outputs",
+          list(r["status"]) == [3] and unscored(r, 0))
+
     # B-spline values: scipy's, to the bit, at the ends and outside them.
     knots = np.r_[[-1.0] * 4, -0.2, 0.5, [2.0] * 4]
     x = np.array([[-3.0, -1.0, -0.2, 0.1, 0.5, 2.0, 5.0]])

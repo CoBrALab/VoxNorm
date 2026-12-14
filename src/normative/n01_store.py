@@ -42,7 +42,7 @@ if os.path.join(REPO, "src") not in sys.path:
 
 from nmzarr import convert, layout, read_pcn14  # noqa: E402
 
-# pcntoolkit (about 5 s to import) is imported where a model is rebuilt, so
+# pcntoolkit (slow to import) is imported where a model is rebuilt, so
 # that reading a store, as --mode apply's kernel does, does not load it.
 
 def open_marker(path, marker):
