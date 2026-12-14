@@ -749,6 +749,200 @@ def test_fit_design():
           rec["m"].shape[0] >= fitted["m"].shape[0], f"{rec['m'].shape} {fitted['m'].shape}")
 
 
+def _kernel_case(rng):
+    """A small store block and cohort for the apply kernel: 5 voxels, 7 scans.
+
+    Voxel 0 uses every covariate, 1 Age only, 2 Age and probWM; 3 has no
+    model; 4 was not fitted at the Scanner=B level. Scan 2 has no marker
+    value (0), scan 5 is at Scanner=B, scan 6 is older than every range.
+    """
+    import n01_apply_kernel as K
+
+    covs = ["Age", "probCSF", "probWM"]
+    level_columns = ["Scanner=A", "Scanner=B", "Sequence=S", "Sex=0", "Sex=1"]
+    dims = ["Sex", "Scanner", "Sequence"]
+    V, D, n_knots = 5, 24, 10
+    used = np.array([[1, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 1]], bool)
+    be_map = np.array([[1, 0, 0, 0, 1], [0, 1, 0, 1, 0], [1, 0, 0, 0, 1],
+                       [-1, -1, -1, -1, -1], [0, -1, 0, 1, 0]], np.int16)
+    widths = {"Sex": [2, 2, 2, 0, 2], "Scanner": [2, 2, 2, 0, 1], "Sequence": [1] * 5}
+    n_used = used.sum(axis=1)
+    n_w = 6 * n_used + 1 + sum(np.array(w) for w in widths.values())
+    rows = {
+        "has_model": np.array([1, 1, 1, 0, 1], bool),
+        "cov_used": used,
+        "n_weights": n_w.astype(np.int16),
+        "n_var_weights": (n_used + 1).astype(np.int16),
+        "m": rng.normal(size=(V, D)) * 0.3,
+        "hyp": np.full((V, 7), np.nan),
+        "mean_knots": np.full((V, 3, n_knots), np.nan),
+        "inscaler": np.zeros((V, 3, 4)),
+        "outscaler": np.zeros((V, 4)),
+        "be_map": be_map,
+        "cov_ranges": np.zeros((V, 3, 2)),
+        "A_triu": np.zeros((V, D * (D + 1) // 2)),
+    }
+    iu = np.triu_indices(D)
+    for v in range(V):
+        d = int(n_w[v])
+        Q = rng.normal(size=(d, d))
+        A = np.eye(D)
+        A[:d, :d] = Q @ Q.T + d * np.eye(d)
+        rows["A_triu"][v] = A[iu]
+        nv = int(n_used[v]) + 1
+        rows["hyp"][v, :nv + 2] = np.r_[rng.normal(size=nv) * 0.2, 0.1, -0.05]
+        rows["outscaler"][v] = [0.4, 0.1, 0, 1]
+        for j, (mid, sd) in enumerate([(70, 8), (-4, 1), (-1, 0.5)]):
+            rows["inscaler"][v, j] = [mid, sd, 0, 1]
+            lo, hi = -2.5 + 0.1 * v, 2.4
+            rows["mean_knots"][v, j] = np.r_[[lo] * 3, np.linspace(lo, hi, 4), [hi] * 3]
+            rows["cov_ranges"][v, j] = [mid - 2 * sd, mid + 2 * sd]
+    n = 7
+    demo = pd.DataFrame({
+        "id": [f"s{i}" for i in range(n)], "timepoint": "t", "uid": range(n),
+        "Age": [60.0, 75, 68, 81, 55, 70, 99],
+        "Sex": [0, 1, 0, 1, 1, 0, 1], "Scanner": ["A", "A", "A", "A", "A", "B", "A"],
+        "Sequence": "S", "hc": [1, 1, 0, 1, 0, 1, 0]})
+    y = rng.uniform(0.3, 0.6, size=(n, V)).astype(np.float32)
+    y[2] = 0
+    csf = rng.uniform(0.005, 0.05, size=(n, V)).astype(np.float32)
+    wm = rng.uniform(0.2, 0.9, size=(n, V)).astype(np.float32)
+    attrs = {"be_level_columns": level_columns, "batch_effect_dims": dims,
+             "covariates": covs}
+    ctx = K.cohort_context(demo, attrs, ["Sex", "Scanner", "Sequence"])
+    return K, rows, demo, y, csf, wm, ctx, dims, level_columns
+
+
+def _kernel_reference(rows, demo, y, csf, wm, dims, level_columns, v):
+    """One voxel scored the long way: n01's own trim and clamp helpers, a
+    dense design matrix and an explicit inverse. Returns (z, csf_out,
+    wm_out, age_excess) over the scans, NaN where not scored."""
+    from scipy.interpolate import BSpline
+
+    covs = ["Age", "probCSF", "probWM"]
+    n = len(demo)
+    out = [np.full(n, np.nan) for _ in range(3)] + [np.zeros(n)]
+    if not rows["has_model"][v]:
+        return out
+    use = [c for c, u in zip(covs, rows["cov_used"][v]) if u]
+    vals = pd.DataFrame({"Age": demo["Age"].astype(float),
+                         "probCSF": np.log(csf[:, v].astype(np.float64) + 1e-6),
+                         "probWM": np.log(wm[:, v].astype(np.float64) + 1e-6),
+                         "y": np.where(y[:, v] == 0, np.nan, y[:, v].astype(np.float64)),
+                         "hc": demo["hc"]})
+    ok = vals.notna().all(axis=1).to_numpy()
+    ref = vals[ok & (vals["hc"] == 1).to_numpy()]
+    ref = ref if len(ref) else vals[ok]
+    for c in ("probCSF", "probWM"):
+        if c in use:
+            lo, hi = n1.mad_bounds(ref[c])
+            vals[c] = vals[c].clip(lo, hi)
+    ranges = {c: {"min": rows["cov_ranges"][v, covs.index(c), 0],
+                  "max": rows["cov_ranges"][v, covs.index(c), 1]} for c in use}
+    vals, excess = n1.clamp_to_ranges(vals, ranges, use)
+    D = rows["m"].shape[1]
+    A = np.zeros((D, D))
+    A[np.triu_indices(D)] = rows["A_triu"][v]
+    A = A + np.triu(A, 1).T
+    d = int(rows["n_weights"][v])
+    Ainv = np.linalg.inv(A[:d, :d])
+    hyp = rows["hyp"][v]
+    nu = len(use)
+    for r in range(n):
+        levels = {"Sex": str(demo["Sex"][r]), "Scanner": demo["Scanner"][r],
+                  "Sequence": demo["Sequence"][r]}
+        codes = {e: rows["be_map"][v, level_columns.index(f"{e}={levels[e]}")] for e in dims}
+        if not ok[r] or min(codes.values()) < 0:
+            continue
+        phi, xs = [], []
+        for c in use:
+            j = covs.index(c)
+            x = (vals[c][r] - rows["inscaler"][v, j, 0]) / rows["inscaler"][v, j, 1]
+            xs.append(x)
+            phi += list(BSpline.design_matrix([x], rows["mean_knots"][v, j], 3,
+                                              extrapolate=True).toarray()[0])
+        phi.append(1.0)
+        for e in dims:
+            width = sum(rows["be_map"][v, k] >= 0 for k, c in enumerate(level_columns)
+                        if c.startswith(e + "="))
+            onehot = np.zeros(width)
+            onehot[codes[e]] = 1
+            phi += list(onehot)
+        phi = np.array(phi)
+        b = np.exp(hyp[nu + 2])
+        beta = np.exp(np.dot(xs, hyp[:nu]) + hyp[nu]) / b ** 2
+        s2 = 1 / beta + phi @ Ainv @ phi
+        ys = (vals["y"][r] - rows["outscaler"][v, 0]) / rows["outscaler"][v, 1]
+        warped = np.sinh(b * np.arcsinh(ys) + hyp[nu + 1] * b)
+        out[0][r] = (warped - phi @ rows["m"][v, :d]) / np.sqrt(s2)
+        if "probCSF" in use:
+            out[1][r] = excess["probCSF"][r]
+        if "probWM" in use:
+            out[2][r] = excess["probWM"][r]
+        out[3][r] = excess["Age"][r]
+    return out
+
+
+def test_apply_kernel():
+    """--mode apply's vectorised kernel against the same voxels scored one
+    at a time, the long way (needs scipy; no pcntoolkit, no store)."""
+    try:
+        from scipy.interpolate import BSpline
+    except ImportError:
+        print("  skip  apply kernel (no scipy)")
+        return
+    rng = np.random.default_rng(7)
+    K, rows, demo, y, csf, wm, ctx, dims, level_columns = _kernel_case(rng)
+    res = K.score_block(rows, y, csf, wm, ctx)
+    check("kernel: statuses (scored, no model)", list(res["status"]) == [0, 0, 0, 2, 0],
+          str(res["status"]))
+    check("kernel: rows at an unknown level counted", list(res["n_unknown"]) == [0, 0, 0, 0, 1],
+          str(res["n_unknown"]))
+    worst = 0.0
+    same_nan = same_excess = True
+    for v in range(5):
+        z, c_out, w_out, age = _kernel_reference(rows, demo, y, csf, wm, dims,
+                                                 level_columns, v)
+        same_nan &= np.array_equal(np.isnan(z), np.isnan(res["z"][v]))
+        both = ~np.isnan(z)
+        if both.any():
+            worst = max(worst, float(np.max(np.abs(z[both] - res["z"][v][both]))))
+        same_excess &= (np.array_equal(c_out, res["csf_out"][v], equal_nan=True)
+                        and np.array_equal(w_out, res["wm_out"][v], equal_nan=True)
+                        and np.array_equal(age, res["age_excess"][v]))
+    check("kernel: same scans scored as the voxel-by-voxel reference", same_nan)
+    check("kernel: z equals the reference", worst < 1e-10, f"max |dz| {worst:.3g}")
+    check("kernel: trims, clamps and overhangs equal the reference", same_excess)
+    check("kernel: the old scan is clamped", res["age_excess"][0, 6] > 0)
+
+    # B-spline values: scipy's, to the bit, at the ends and outside them.
+    knots = np.r_[[-1.0] * 4, -0.2, 0.5, [2.0] * 4]
+    x = np.array([[-3.0, -1.0, -0.2, 0.1, 0.5, 2.0, 5.0]])
+    vals, first = K.bspline_rows(x, knots[None, :], np.array([10]))
+    M = BSpline.design_matrix(x[0], knots, 3, extrapolate=True).toarray()
+    check("kernel: B-spline equals scipy's design matrix",
+          all(np.array_equal(M[r, first[0, r]:first[0, r] + 4], vals[0, r])
+              for r in range(x.shape[1])))
+
+    # A design the kernel does not implement is refused, not mis-scored.
+    good = {"regression": {"type": "BLR", "warp_name": "warpsinharcsinh",
+                           "warp_reparam": True, "heteroskedastic": True,
+                           "fixed_effect": True, "n_gamma": 2},
+            "regression_state": {"transfered": False},
+            "basis_mean": {"basis_function": "CompositeBasis",
+                           "part": {"basis_name": "bspline", "degree": 3}},
+            "basis_var": {"basis_name": "linear", "basis_column": 0},
+            "inscaler": "standardize", "outscaler": "standardize", "y_transform": None,
+            "covariates": ["Age", "probCSF"], "batch_effect_dims": ["Sex"],
+            "be_level_columns": ["Sex=0", "Sex=1"]}
+    check("kernel: the store's design is accepted", K.design_problems(good) == [],
+          str(K.design_problems(good)))
+    bad = {**good, "regression_state": {"transfered": True}}
+    check("kernel: a transferred model is refused", K.design_problems(bad) != [])
+    bad = {**good, "regression": {**good["regression"], "warp_name": None}}
+    check("kernel: another warp is refused", K.design_problems(bad) != [])
+
+
 def main():
     print("n01_transfer_models.py -- pure helper selftest")
     test_chunk_arithmetic()
@@ -766,6 +960,7 @@ def main():
     test_unknown_levels()
     test_cv()
     test_fit_design()
+    test_apply_kernel()
 
     print()
     if FAILURES:

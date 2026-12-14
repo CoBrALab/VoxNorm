@@ -72,11 +72,26 @@ def read_voxel_parquet(path, col_range=None, dtype=None, rows=None):
     n_rows = pf.metadata.num_rows if rows is None else len(rows)
     arr = np.empty((n_rows, len(names)), dtype=dtype, order="F")
     for c0 in range(0, len(names), READ_STEP):
-        tbl = pf.read(columns=names[c0:c0 + READ_STEP])
-        for j, col in enumerate(tbl.columns):
-            vals = col.to_numpy()
-            arr[:, c0 + j] = vals if rows is None else vals[rows]
+        fill_columns(arr, c0, pf.read(columns=names[c0:c0 + READ_STEP]), rows)
     return arr
+
+
+def fill_columns(arr, c0, tbl, rows=None):
+    """arr[:, c0 + j] = column j of tbl (rows: only these rows, in this order).
+
+    A table read from one row group holds one chunk per column: those are
+    joined and converted in one call, which is a few times faster than a
+    to_numpy() per column at ~300k columns. Otherwise column by column.
+    """
+    cols = tbl.columns
+    if cols and all(c.num_chunks == 1 for c in cols):
+        flat = pa.concat_arrays([c.chunk(0) for c in cols]).to_numpy(zero_copy_only=False)
+        block = flat.reshape(len(cols), tbl.num_rows).T
+        arr[:, c0:c0 + len(cols)] = block if rows is None else block[rows]
+        return
+    for j, col in enumerate(cols):
+        vals = col.to_numpy()
+        arr[:, c0 + j] = vals if rows is None else vals[rows]
 
 
 def incomplete_scans(matrices_dir, measures):
@@ -132,6 +147,10 @@ def iter_row_blocks(path, dtype=np.float64):
         yield arr
 
 
+# Bytes VoxelWriter buffers before each write to the file.
+WRITE_BUFFER = 64 << 20
+
+
 class VoxelWriter:
     """Stream a subjects x voxels matrix to parquet, one row group per block.
 
@@ -158,8 +177,12 @@ class VoxelWriter:
         self.path = path
         self._tmp = path + ".partial"
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        # Buffered: the writer emits a few small writes per column (300k
+        # columns), which on a network file system cost far more than the
+        # encoding (about 40 times as long, measured on scratch).
+        self._sink = pa.output_stream(self._tmp, buffer_size=WRITE_BUFFER)
         self._writer = pq.ParquetWriter(
-            self._tmp, self.schema, compression="zstd",
+            self._sink, self.schema, compression="zstd",
             write_statistics=False, use_dictionary=False,
             column_encoding="BYTE_STREAM_SPLIT")
 
@@ -178,6 +201,7 @@ class VoxelWriter:
 
     def __exit__(self, exc_type, exc, tb):
         self._writer.close()
+        self._sink.close()
         if exc_type is None:
             os.replace(self._tmp, self.path)
         else:

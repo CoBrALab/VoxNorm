@@ -14,7 +14,7 @@ with 8 threads.
 | storage | shared network filesystem for inputs, outputs and temporary files |
 | cores | each step pinned to 8 cores of one socket, alone on the node |
 | threads | `NM_NTHREADS=8`; `--nthreads 8` (step 0), `--cores 8` (step 2), `--n-jobs 8` (step 4); ComBat at its default `--jobs 1` |
-| subjects | steps 0 and 1: one session; steps 2 to 4: 200 scans, all controls, from 4 batches |
+| subjects | steps 0 and 1: one session; steps 2 to 4: 200 scans, all controls, from 4 batches; step 4 `--mode apply` also on one scan |
 
 **Peak memory** is the most process memory the step held at one time (page
 cache not counted). **Mean cores** is CPU time divided by wall time; 8 is
@@ -74,11 +74,15 @@ every voxel and take longer.
 |---|---|---|---|
 | `--mode extend` | 35 min | 10.3 GB | 7.5 |
 | `--mode fit` | 29 min | 10.2 GB | 7.5 |
-| `--mode apply` | 8.5 min | 6.0 GB | 6.5 |
+| `--mode apply` | 33 s | 4.5 GB | 3.6 |
+| `--mode apply`, one scan | 21 s | 4.5 GB | 2.7 |
 
-Stage n01 (model fitting and scoring) takes 95% of the time and uses
-6.6–7.4 GB. The QC figures (n03, extend and fit only) set the peak. The
-z-score volumes (n02) for 200 scans take under a minute.
+Under extend and fit, stage n01 (model fitting and scoring) takes 95% of
+the time and uses 6.6–7.4 GB, and the QC figures (n03) set the peak.
+`--mode apply` fits nothing: n01 scores every voxel in about 2 s for one
+scan and 8 s for 200. Reading and writing the matrices takes most of the
+rest, and does not depend on the number of scans. The z-score volumes
+(n02) for 200 scans take 10 s.
 
 ## Scaling
 
@@ -86,5 +90,5 @@ z-score volumes (n02) for 200 scans take under a minute.
   node, each slows down, because they share memory bandwidth and cache.
 - On slower CPUs, wall time grows roughly in proportion to per-core speed.
   Peak memory does not depend on the CPU.
-- Only step 4 keeps all 8 cores busy. Most other stages use 1 to 6 cores
+- Only step 4 `--mode extend` and `--mode fit` keep all 8 cores busy. Most other stages use 1 to 6 cores
   on average, so more threads shorten them little.

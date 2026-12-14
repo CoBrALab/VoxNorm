@@ -41,9 +41,9 @@ if os.path.join(REPO, "src") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "src"))
 
 from nmzarr import convert, layout, read_pcn14  # noqa: E402
-from pcntoolkit import NormativeModel  # noqa: E402
-from pcntoolkit.math_functions.scaler import Scaler  # noqa: E402
-from pcntoolkit.regression_model.blr import BLR  # noqa: E402
+
+# pcntoolkit (about 5 s to import) is imported where a model is rebuilt, so
+# that reading a store, as --mode apply's kernel does, does not load it.
 
 def open_marker(path, marker):
     """(root group, marker group) of a format 0.3 store, read only."""
@@ -229,6 +229,10 @@ def docs(fam, rows, i):
 
 def model_from_docs(norm, reg_doc, save_dir="unused"):
     """NormativeModel.load() from the two dicts instead of two files."""
+    from pcntoolkit import NormativeModel
+    from pcntoolkit.math_functions.scaler import Scaler
+    from pcntoolkit.regression_model.blr import BLR
+
     version = norm.get("ptk_version", "0.0.0")
     reg = reg_doc["model"]
     rv = reg["name"]
