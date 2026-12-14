@@ -53,10 +53,7 @@ def read_to_file(path, out_path, dtype=None, rows=None, col_range=None):
     arr = new_mapped(out_path, (n_rows, len(names)), dtype)
     step = nm_matrix.READ_STEP
     for c0 in range(0, len(names), step):
-        tbl = pf.read(columns=names[c0:c0 + step])
-        for j, col in enumerate(tbl.columns):
-            vals = col.to_numpy()
-            arr[:, c0 + j] = vals if rows is None else vals[rows]
+        nm_matrix.fill_columns(arr, c0, pf.read(columns=names[c0:c0 + step]), rows)
     arr.flush()
     del arr
     return out_path

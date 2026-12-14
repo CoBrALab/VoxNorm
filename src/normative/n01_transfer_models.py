@@ -65,10 +65,14 @@ Two covariate rules -- modelling decisions, not accidents:
 Models: the priors are one nmzarr store (format 0.3, every marker; made from
 the training run's archives with python -m nmzarr convert); --mode extend
 and --mode fit write the fitted models as <models-out-dir>/Models_n<MARKER>.zarr,
-which --mode apply reads. n01_store rebuilds each voxel's PCNtoolkit model
-from its store row. The extension and prediction go through n01_blr, which
-repeats the fork's arithmetic without its xarray layer (the same numbers,
-about five times faster), --cv folds included.
+which --mode apply reads. Under fit and extend, n01_store rebuilds each
+voxel's PCNtoolkit model from its store row, and the extension and
+prediction go through n01_blr, which repeats the fork's arithmetic without
+its xarray layer (the same numbers, about five times faster), --cv folds
+included. --mode apply builds no model objects: n01_apply_kernel scores
+blocks of voxels straight from the store's arrays (the same outputs, in
+microseconds per voxel instead of milliseconds). A store whose design the
+kernel does not implement, or --per-voxel, takes the voxel-by-voxel path.
 
 Running: every voxel runs in one pool of --n-jobs workers. The marker,
 probCSF and probWM matrices are read at the same time (one process each,
@@ -106,14 +110,26 @@ from nm_matrix import incomplete_scans, iter_row_blocks, require_parquet  # noqa
 
 import n01_matrix_io  # noqa: E402  (beside this file; numpy and pyarrow only)
 
-# pcntoolkit is imported lazily so that the pure helpers below stay importable
-# without the venv -- src/normative/n01_transfer_models_selftest.py relies on that.
-_PCN_IMPORT_ERROR = None
-try:
-    from pcntoolkit import NormativeModel
-except Exception as _e:  # pragma: no cover - exercised only without the venv
-    NormativeModel = None
-    _PCN_IMPORT_ERROR = _e
+import n01_apply_kernel  # noqa: E402  (beside this file; numpy only)
+
+
+def require_pcntoolkit():
+    """Import pcntoolkit, or stop with how to build the venv.
+
+    Imported only where a model is fitted or rebuilt (about 5 s), not at the
+    top: the pure helpers stay importable without the venv
+    (src/normative/n01_transfer_models_selftest.py relies on that), and
+    --mode apply's kernel never needs it.
+    """
+    try:
+        import pcntoolkit  # noqa: F401
+    except Exception as e:  # noqa: BLE001
+        raise SystemExit(
+            f"Error: pcntoolkit is not importable ({e}).\n"
+            "Build the venv:\n"
+            "  uv venv env/.venv --python 3.12 --managed-python\n"
+            "  uv pip install --python env/.venv/bin/python --no-deps -r env/requirements_pipeline.txt"
+        )
 
 
 # The batch-effect dimensions every pretrained UKB model was trained with
@@ -1449,7 +1465,7 @@ def _columns(matrix, lo, hi):
 
 def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
                ctx_path, metrics, n_synth, min_hc, do_cv, n_folds, seed, n_jobs,
-               voxels_per_task, mode=EXTEND_MODE, writer=None):
+               voxels_per_task, mode=EXTEND_MODE, writer=None, kernel=None):
     """Run every voxel in ranges ([(lo, hi)]) in one pool of n_jobs workers.
 
     The store rows of each range are first copied into memory-mapped files
@@ -1457,6 +1473,10 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
     scratch/tasks, and the fitted models go to writer (an
     n01_store.ExtendedStore) as their tasks finish. The worker processes
     stop at the end, so their memory is free before the outputs are written.
+
+    kernel: (store path, marker) to score with n01_apply_kernel (--mode
+    apply). Its tasks are whole inner chunks of the store, which each worker
+    reads itself; nothing is copied to scratch.
 
     Returns (metrics rows, tally, age_count, age_max, n_models, task files).
     """
@@ -1473,10 +1493,14 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
     t0 = time.perf_counter()
     tasks = []
     for lo, hi in ranges:
+        cols = [_columns(m, lo, hi) for m in (micro, prob_csf, prob_wm)]
+        if kernel:
+            for v0, v1 in n01_apply_kernel.store_blocks(lo, hi):
+                tasks.append(((v0 - lo, v1 - lo), lo, kernel, cols))
+            continue
         rows = (n01_store.read_rows_to_files(group, lo, hi,
                                              os.path.join(scratch, f"rows_{lo}"))
                 if group is not None else None)
-        cols = [_columns(m, lo, hi) for m in (micro, prob_csf, prob_wm)]
         for i0 in range(0, hi - lo, voxels_per_task):
             tasks.append((list(range(i0, min(i0 + voxels_per_task, hi - lo))), lo, rows,
                           cols))
@@ -1498,9 +1522,12 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=n_jobs, temp_folder=scratch,
                            return_as="generator_unordered")(
-            delayed(_worker_batch)(g, lo, rows, ctx_path, task_dir, metrics, *cols,
-                                   n_synth, min_hc, do_cv, n_folds, seed, mode,
-                                   want_records)
+            (delayed(n01_apply_kernel.score_task)(*g, lo, rows, ctx_path, task_dir,
+                                                  metrics, *cols)
+             if kernel else
+             delayed(_worker_batch)(g, lo, rows, ctx_path, task_dir, metrics, *cols,
+                                    n_synth, min_hc, do_cv, n_folds, seed, mode,
+                                    want_records))
             for g, lo, rows, cols in tasks)
     for batch, b_age_count, b_age_max, config, block, task_file, seconds in results:
         busy += seconds
@@ -1798,6 +1825,9 @@ def build_argparser():
     p.add_argument("--chunk-size", type=int, default=10000,
                    help="voxels per --chunk (default 10000)")
     p.add_argument("--n-jobs", type=int, default=None)
+    p.add_argument("--per-voxel", action="store_true",
+                   help="--mode apply: score voxel by voxel through PCNtoolkit's "
+                        "objects instead of the vectorised kernel (for checking)")
     p.add_argument("--voxels-per-task", type=int, default=25,
                    help="voxels per joblib task; amortizes per-task pickling")
     p.add_argument("--tmp-dir", default=None,
@@ -1813,14 +1843,6 @@ def main(argv=None):
     warnings.filterwarnings("ignore", message=".*Degrees of freedom.*")
 
     args = build_argparser().parse_args(argv)
-
-    if NormativeModel is None:
-        raise SystemExit(
-            f"Error: pcntoolkit is not importable ({_PCN_IMPORT_ERROR}).\n"
-            "Build the venv:\n"
-            "  uv venv env/.venv --python 3.12 --managed-python\n"
-            "  uv pip install --python env/.venv/bin/python --no-deps -r env/requirements_pipeline.txt"
-        )
 
     marker = args.marker
     mode = args.mode
@@ -1855,6 +1877,8 @@ def main(argv=None):
                              "new store's grid.")
     elif not args.models_dir:
         raise SystemExit(f"Error: --mode {mode} needs --models-dir.")
+    if mode in FITTING_MODES:
+        require_pcntoolkit()
 
     z_dir = os.path.join(args.results_dir, "z_mat")
     zscore_path = os.path.join(z_dir, f"zscore_{marker}.parquet")
@@ -2004,6 +2028,19 @@ def main(argv=None):
             store = prior_root = group = None
         else:
             store, prior_root, group = open_model_store(args.models_dir, marker, n_vox)
+        # --mode apply scores with the vectorised kernel when the store holds
+        # the design it implements; otherwise voxel by voxel, through
+        # PCNtoolkit's objects (the same z, about 1000 times slower).
+        kernel = False
+        if mode == APPLY_MODE:
+            problems = n01_apply_kernel.design_problems(dict(group.attrs))
+            kernel = not problems and not args.per_voxel
+            if not kernel:
+                require_pcntoolkit()
+                if problems:
+                    print(f"[{marker}] The store's model design is not the one the apply "
+                          f"kernel implements ({'; '.join(problems)}); scoring voxel by "
+                          "voxel.", flush=True)
         chunks_run, ranges = select_voxels(n_vox, args.chunk_size, args.chunk)
 
         n_hc = int((demo["hc"] == 1).sum())
@@ -2054,15 +2091,19 @@ def main(argv=None):
                 family="fitted")
         ctx_path = os.path.join(scratch, "context.pkl")
         with open(ctx_path, "wb") as f:
-            pickle.dump({"demo": demo,
-                         "fam_attrs": dict(group.attrs) if group is not None else None,
-                         "layout": writer.layout() if writer is not None else None},
-                        f, protocol=pickle.HIGHEST_PROTOCOL)
+            if kernel:
+                context = n01_apply_kernel.cohort_context(demo, dict(group.attrs),
+                                                          BATCH_EFFECTS)
+            else:
+                context = {"demo": demo,
+                           "fam_attrs": dict(group.attrs) if group is not None else None,
+                           "layout": writer.layout() if writer is not None else None}
+            pickle.dump(context, f, protocol=pickle.HIGHEST_PROTOCOL)
 
         all_rows, total, age_count, age_max, n_models_saved, task_files = run_voxels(
             marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch, ctx_path,
             metrics, n_synth, args.min_hc, bool(args.cv), args.cv, args.seed, n_jobs,
-            args.voxels_per_task, mode, writer,
+            args.voxels_per_task, mode, writer, kernel=(store, marker) if kernel else None,
         )
 
         t_write = time.perf_counter()

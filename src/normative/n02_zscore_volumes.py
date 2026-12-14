@@ -48,7 +48,7 @@ import pyarrow.parquet as pq
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "..", "lib"))
-from nm_matrix import READ_STEP  # noqa: E402
+from nm_matrix import READ_STEP, fill_columns  # noqa: E402
 
 # A z of +/-1e6 at one degenerate voxel makes every viewer autoscale to
 # uselessness, and nothing downstream tells 100 from 1000 sigma anyway.
@@ -93,10 +93,7 @@ def row_groups(path):
     for g in range(pf.metadata.num_row_groups):
         block = np.empty((pf.metadata.row_group(g).num_rows, len(names)), dtype=np.float32)
         for c0 in range(0, len(names), READ_STEP):
-            tbl = pf.read_row_group(g, columns=names[c0:c0 + READ_STEP])
-            for j, col in enumerate(tbl.columns):
-                block[:, c0 + j] = col.to_numpy()
-            del tbl
+            fill_columns(block, c0, pf.read_row_group(g, columns=names[c0:c0 + READ_STEP]))
         yield block
 
 
