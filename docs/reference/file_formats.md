@@ -231,11 +231,14 @@ range per marker (0–1, MD 0–3 × 10⁻³ mm²/s) so subjects compare directl
 | `<output-dir>/manifest_completeness.tsv` | step 2 | which `maps_UKB_*.nii.gz` each subject has |
 | `<output-dir>/matrices/<marker>.parquet` + `ids_<marker>.txt` | step 2 | subject × voxel matrices |
 | `<output-dir>/matrices/{probCSF,probWM}.parquet` + ids | step 2 | SynthSeg tissue probabilities, subject × voxel |
-| `<output-dir>/matrices/<marker>_combat.parquet` + ids, `<output-dir>/qc/combat/` | step 3 | harmonized matrices and QC (QC under `--mode fit` only) |
-| `<output-dir>/demographics_combat.tsv` | step 3 | your demographics with `batch` collapsed |
-| `<output-dir>/combat_models/<marker>.npz` | step 3 `--mode fit` | the ComBat model of each marker ([layout](#combat-models)) |
+| `.combat/matrices/<marker>_combat.parquet` + ids, `.combat/qc/` | step 3 | harmonized matrices and QC (QC under `--mode fit` only) |
+| `.combat/demographics_combat.tsv` | step 3 | your demographics with `batch` collapsed |
+| `.combat/models/<marker>.npz` | step 3 `--mode fit` | the ComBat model of each marker ([layout](#combat-models)) |
 | `nm_results/z_mat/`, `models_metrics/`, `qc/normative/` | step 4 | z-score matrices, per-voxel metrics, run QC |
 | `<subject dir>/maps_deviations/` | step 4 | per-subject z-score volumes |
+
+`<output-dir>` is step 2's output folder. `.combat/` is step 3's
+`--output-dir`; by default it is beside step 2's output folder.
 
 The column layout of each of these files:
 
@@ -298,14 +301,14 @@ different order, so every reader and writer goes through this table.
 
 ### ComBat QC statistics
 
-Two headered tables in `<matrices>/qc/combat/`:
+Two headered tables in `.combat/qc/`:
 
 - `stats.tsv`: one row per marker, one column per single-value statistic.
 - `stats_by_batch.tsv`: one row per marker and batch (columns `marker`,
   `batch`), one column per per-batch statistic.
 
 Both are written by `--mode fit` only, and rebuilt after every run from
-`qc/combat/.markers/`, which holds
+`.combat/qc/.markers/`, which holds
 each marker's `stats_<marker>.tsv` (long format: `stat`, `batch`, `value`)
 and `<marker>.npz` (the data the images need).
 
@@ -332,7 +335,7 @@ and `<marker>.npz` (the data the images need).
 ### ComBat models
 
 Step 3 `--mode fit` writes one model per marker, `<marker>.npz` (a NumPy
-`.npz` archive), in `--models-out` (default `<matrices>/combat_models/`).
+`.npz` archive), in `.combat/models/`.
 `--mode apply` reads it. It holds all that the correction needs, so `apply`
 does not read the priors. V is the number of voxels (matrix columns) and B
 the number of batch levels.

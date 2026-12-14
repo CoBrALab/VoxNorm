@@ -27,7 +27,8 @@
 #                           every marker in --models under apply.
 #   --matrices DIR          step 2's output folder; default NM_MATRICES_DIR
 #   --models DIR            apply only, required: the models a fit saved
-#   --models-out DIR        fit only; default <matrices>/combat_models
+#                           (<output-dir>/models of that fit)
+#   --output-dir DIR        default .combat/, beside --matrices
 #   --priors DIR             fit only; default NM_COMBAT_PRIORS_DIR
 #   --min-per-batch-hc N     fit only; default NM_COMBAT_MIN_PER_BATCH_HC
 #   --eb-iter N               fit only; default NM_COMBAT_EB_ITER
@@ -41,13 +42,14 @@
 # This script never submits jobs, same as nm_2_matrices.sh. Run it inside
 # one allocation and use --jobs to run markers in parallel.
 #
-# Output, under --matrices: under fit, combat_models/<marker>.npz (or
-# --models-out), one model per marker; matrices/<marker>_combat.parquet and matching
-# ids_<marker>_combat.txt; qc/combat/ (stats.tsv, stats_by_batch.tsv and
-# four QC PNGs, one row per marker; the images are best-effort, a plotting
-# failure warns and never fails the run); demographics_combat.tsv
-# (your table with 'batch' collapsed to one level). Per-marker logs:
-# logs/c01_apply_combat_<marker>.log. See docs/reference/cli/nm_3_combat.md.
+# Output, under --output-dir (default .combat/, beside --matrices):
+# models/<marker>.npz under fit, one model per marker;
+# matrices/<marker>_combat.parquet and matching ids_<marker>_combat.txt;
+# qc/ under fit (stats.tsv, stats_by_batch.tsv and four QC PNGs, one row per
+# marker; the images are best-effort, a plotting failure warns and never
+# fails the run); demographics_combat.tsv (your table with 'batch' collapsed
+# to one level); logs/, one log per marker
+# (c01_apply_combat_<marker>.log). See docs/reference/cli/nm_3_combat.md.
 
 set -uo pipefail
 set -eE -o functrace
@@ -74,16 +76,16 @@ Inputs:
   --demographics F   id, timepoint, age, sex, batch, and under fit hc_adaptation, qc
   --matrices DIR     step 2's output folder, e.g. <results>/.matrices
                      (default: NM_MATRICES_DIR)
-  --models DIR       apply: the models a fit saved
+  --models DIR       apply: the models a fit saved (<output-dir>/models of that fit)
   --priors DIR       fit: ComBat priors (default: NM_COMBAT_PRIORS_DIR)
   --marker NAME      repeatable (default: all seven markers under fit,
                      every marker in --models under apply)
 
 Outputs:
-  under --matrices   matrices/<marker>_combat.parquet, matrices/ids_<marker>_combat.txt,
-                     qc/combat/, demographics_combat.tsv
-  --models-out DIR   fit: one model per marker, <marker>.npz
-                     (default: <matrices>/combat_models)
+  --output-dir DIR   default: .combat/, beside --matrices, e.g. <results>/.combat
+                     models/<marker>.npz (fit), matrices/<marker>_combat.parquet,
+                     matrices/ids_<marker>_combat.txt, qc/ (fit), logs/,
+                     demographics_combat.tsv
 
 Options: --force --jobs N   markers run at the same time (default 1; about 8 GB each)
   fit only: --min-per-batch-hc N --eb-iter N --eb-tol X
@@ -95,7 +97,7 @@ HELPEOF
 
 # Only the options given are passed on, so c01_apply_combat.sh can refuse
 # fit-only ones under --mode apply; it fills in the defaults.
-_demographics="" _matrices="${NM_MATRICES_DIR}" _mode="fit" _models="" _models_out=""
+_demographics="" _matrices="${NM_MATRICES_DIR}" _mode="fit" _models="" _output=""
 _markers=()
 c1_args=()
 
@@ -106,7 +108,7 @@ while (($#)); do
     --matrices) _matrices=$2; shift 2 ;;
     --mode) _mode=$2; c1_args+=("$1" "$2"); shift 2 ;;
     --models) _models=$2; c1_args+=("$1" "$2"); shift 2 ;;
-    --models-out) _models_out=$2; c1_args+=("$1" "$2"); shift 2 ;;
+    --output-dir) _output=$2; shift 2 ;;
     --priors|--min-per-batch-hc|--eb-iter|--eb-tol|--hc-one-per-subject|--jobs)
       c1_args+=("$1" "$2"); shift 2 ;;
     --force) c1_args+=("$1"); shift ;;
@@ -127,15 +129,17 @@ fi
 nm_setup_env
 nm_preflight --stages c01 --quiet || exit 1
 nm_require_matrix_build "${_matrices}" || exit 1
+[[ -z "${_output}" ]] && _output="$(dirname "${_matrices}")/.combat"
 
 # The ComBat priors (fit) and the models (apply) are external assets, not
 # vendored; c01_apply_combat.sh checks the one its mode reads, and that the
 # mode's options fit together.
-c1_args=(--demographics "${_demographics}" --matrices "${_matrices}" "${c1_args[@]}")
+c1_args=(--demographics "${_demographics}" --matrices "${_matrices}"
+  --output-dir "${_output}" "${c1_args[@]}")
 
 # Tool output goes to the log only (see nm_run_logged, lib_common.sh).
-log="${_matrices}/${NM_SUBDIR_LOGS}/c01_apply_combat.log"
-echo "Step 3. ComBat harmonization, --mode ${_mode} ($(nm_rel "${_demographics}") -> $(nm_rel "${_matrices}"))"
+log="${_output}/${NM_SUBDIR_LOGS}/c01_apply_combat.log"
+echo "Step 3. ComBat harmonization, --mode ${_mode} ($(nm_rel "${_matrices}") -> $(nm_rel "${_output}"))"
 echo "  log: $(nm_rel "${log}")"
 nm_run_logged "${log}" "${NM_SRC_DIR}/combat/c01_apply_combat.sh" "${c1_args[@]}"
 
@@ -145,11 +149,11 @@ if ((${#markers_run[@]} == 0)); then
     [[ "${_mode}" == "fit" || -f "${_models}/${m}.npz" ]] && markers_run+=("${m}")
   done
 fi
-[[ -z "${_models_out}" ]] && _models_out="${_matrices}/combat_models"
+_models_out="${_output}/models"
 
 expected_outputs=()
 for m in "${markers_run[@]}"; do
-  expected_outputs+=("${_matrices}/matrices/${m}_combat.parquet" "${_matrices}/matrices/ids_${m}_combat.txt")
+  expected_outputs+=("${_output}/matrices/${m}_combat.parquet" "${_output}/matrices/ids_${m}_combat.txt")
   [[ "${_mode}" == "fit" ]] && expected_outputs+=("${_models_out}/${m}.npz")
 done
 nm_require_outputs "c01" "${expected_outputs[@]}"
@@ -159,11 +163,11 @@ if [[ "${_mode}" == "apply" ]]; then
   for m in "${markers_run[@]}"; do
     awk -v m="[${m}]" 'index($0, m " Summary") == 1 {print "  " m; on = 1; next}
                        on && /^  / {print "  " $0; next} {on = 0}' \
-      "${_matrices}/${NM_SUBDIR_LOGS}/c01_apply_combat_${m}.log"
+      "${_output}/${NM_SUBDIR_LOGS}/c01_apply_combat_${m}.log"
   done
-  echo "Done: $(nm_rel "${_matrices}")/matrices/*_combat.parquet, demographics_combat.tsv"
+  echo "Done: $(nm_rel "${_output}")/matrices/*_combat.parquet, demographics_combat.tsv"
 else
-  echo "Done: $(nm_rel "${_matrices}")/matrices/*_combat.parquet, qc/combat/, demographics_combat.tsv"
+  echo "Done: $(nm_rel "${_output}")/matrices/*_combat.parquet, qc/, demographics_combat.tsv"
 fi
 if [[ "${_mode}" == "fit" ]]; then
   echo "Models: $(nm_rel "${_models_out}")/<marker>.npz (apply them later with --mode apply --models $(nm_rel "${_models_out}"))"

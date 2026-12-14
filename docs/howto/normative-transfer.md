@@ -91,11 +91,11 @@ Because the format matches, reapplying them needs no conversion step:
 
 ```bash
 # fit and save
-voxnorm normative --demographics demographics_combat.tsv --combat \
+voxnorm normative --demographics results/.combat/demographics_combat.tsv --combat \
   --mode extend --matrices results/.matrices --results nm_results/ --marker MD
 
 # re-score against exactly those models
-voxnorm normative --demographics demographics_combat.tsv --combat \
+voxnorm normative --demographics results/.combat/demographics_combat.tsv --combat \
   --mode apply --models nm_results/extended_models \
   --matrices results/.matrices --results nm_results_reapplied/ --marker MD
 ```
@@ -248,7 +248,9 @@ in `qc/normative/clamping_<marker>.png`.
 ## Which matrices, and what the demographics must contain
 
 By default the raw matrices `<marker>.parquet` are modelled. Pass `--combat` to
-model the harmonized `<marker>_combat.parquet` instead. That choice changes the
+model the harmonized `<marker>_combat.parquet` instead. Step 4 reads it from
+`.combat/matrices/`, beside `--matrices`; `--combat-dir` names another
+step-3 output folder. That choice changes the
 demographics contract, because it changes what is left to model:
 
 | | input matrix | required columns | how batch is handled |

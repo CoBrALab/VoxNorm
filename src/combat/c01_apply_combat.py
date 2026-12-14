@@ -984,7 +984,7 @@ def compute_qc(marker, Y_pre_sample, Y_post_sample, sample_vox, hc_mask, batch_f
 # Combined QC: one table and one image per check, one row per marker
 # ---------------------------------------------------------------------------
 #
-# Each marker's run saves its QC data in qc/combat/.markers/ (the stats
+# Each marker's run saves its QC data in <output-dir>/qc/.markers/ (the stats
 # rows, plus the subject means, per-voxel variances and skipped-voxel
 # classes the images need). `--combine` then reads every marker there and
 # writes the tables and images. A marker that was skipped because its
@@ -1297,7 +1297,10 @@ def build_argparser():
     p.add_argument("--marker")
     p.add_argument("--matrices-dir",
                    help="step 2's matrices/ folder; its parent holds qc/ and "
-                        "manifest_completeness.tsv, and gets qc/combat/")
+                        "manifest_completeness.tsv")
+    p.add_argument("--output-dir",
+                   help="the ComBat output folder: gets matrices/<marker>_combat.parquet, "
+                        "matrices/ids_<marker>_combat.txt and, under --mode fit, qc/")
     p.add_argument("--priors-dir", help="--mode fit: the UKB ComBat priors")
     p.add_argument("--models-out", help="--mode fit: write <marker>.npz here")
     p.add_argument("--models", help="--mode apply: read <marker>.npz from here")
@@ -1332,7 +1335,7 @@ def main(argv=None):
         for path in write_combined_qc(args.combine, args.voxel_index, args.template):
             print(f"Wrote {path}")
         return
-    needed = ["marker", "matrices_dir", "demographics"]
+    needed = ["marker", "matrices_dir", "output_dir", "demographics"]
     needed += ["priors_dir", "models_out"] if args.mode == "fit" else ["models"]
     missing = [f"--{a.replace('_', '-')}" for a in needed if not getattr(args, a)]
     if missing:
@@ -1343,9 +1346,10 @@ def main(argv=None):
     fit = args.mode == "fit"
     input_matrix = os.path.join(args.matrices_dir, f"{marker}.parquet")
     input_ids = os.path.join(args.matrices_dir, f"ids_{marker}.txt")
-    output_matrix = os.path.join(args.matrices_dir, f"{marker}_combat.parquet")
-    output_ids = os.path.join(args.matrices_dir, f"ids_{marker}_combat.txt")
-    qc_dir = os.path.join(os.path.dirname(os.path.abspath(args.matrices_dir)), "qc", "combat")
+    output_matrix = os.path.join(args.output_dir, "matrices", f"{marker}_combat.parquet")
+    output_ids = os.path.join(args.output_dir, "matrices", f"ids_{marker}_combat.txt")
+    qc_dir = os.path.join(args.output_dir, "qc")
+    os.makedirs(os.path.dirname(output_matrix), exist_ok=True)
 
     try:
         require_parquet(input_matrix, "matrices")

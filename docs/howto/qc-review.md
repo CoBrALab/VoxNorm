@@ -110,7 +110,8 @@ The columns and statuses are in the
 
 ## Review a ComBat run
 
-Open `qc/combat/` in step 2's output folder. Every file there has one row
+Open `qc/` in step 3's output folder, `.combat/` (for example
+`results/.combat/qc/`). Every file there has one row
 per marker. Start with `stats.tsv`:
 
 - `scale_check` should be `ok`. A `warn` almost always means a ×1000 scale

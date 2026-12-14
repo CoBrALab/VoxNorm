@@ -25,9 +25,11 @@
 #   --marker NAME           repeatable; default: all 7 markers (FA MD ICVF
 #                           ISOVF OD jacobians_abs jacobians_rel).
 #   --combat                model the ComBat-harmonized matrices
-#                           (<marker>_combat.parquet) instead of the raw
-#                           denoised ones, taking Scanner from the 'batch'
-#                           column with Sequence=UKB.
+#                           (<combat-dir>/matrices/<marker>_combat.parquet)
+#                           instead of the raw denoised ones, taking Scanner
+#                           from the 'batch' column with Sequence=UKB.
+#   --combat-dir DIR        step 3's output folder; implies --combat.
+#                           Default .combat/, beside --matrices.
 #   --matrices DIR          step 2's output folder; default NM_MATRICES_DIR
 #                           (marker and probCSF/probWM matrices in matrices/)
 #   --models DIR            extend: default NM_NM_PRIORS_DIR; apply: required;
@@ -106,9 +108,11 @@ Inputs:
   --demographics F   id, timepoint, age, sex, hc_adaptation, qc, plus batch (--combat)
                      or scanner and sequence (without)
   --matrices DIR     step 2's output folder, e.g. <results>/.matrices; reads
-                     matrices/<marker>.parquet (--combat:
-                     <marker>_combat.parquet) and probCSF/probWM.parquet
+                     matrices/<marker>.parquet and probCSF/probWM.parquet
                      (default: NM_MATRICES_DIR)
+  --combat-dir DIR   step 3's output folder, implies --combat; reads
+                     matrices/<marker>_combat.parquet (default: .combat/,
+                     beside --matrices)
   --manifest F       default: <--matrices>/manifest.tsv
   --models DIR       the model store: extend starts from it (default:
                      NM_NM_PRIORS_DIR); apply scores against it (required);
@@ -123,7 +127,7 @@ Outputs:
   --models-out DIR   fitted models, --mode extend and fit (default: <results>/extended_models)
   per subject        <subject dir>/maps_deviations/nm_zscore_<marker>_{UKB,native}.nii.gz
 
-Options: --combat --space ukb|native|both
+Options: --combat --combat-dir DIR --space ukb|native|both
          --no-volumes --n-synthesized N --cv [K] --chunk N
          --min-hc N --min-level-hc N --hc-one-per-subject youngest|oldest --n-jobs N --force
 
@@ -138,7 +142,7 @@ _models=""
 _mode="" _models_out="${NM_NM_EXTENDED_DIR:-}"
 _results="${NM_NM_RESULTS_DIR}" _manifest=""
 _min_hc="${NM_NM_MIN_HC}" _min_level_hc="${NM_NM_MIN_LEVEL_HC}" _n_synth="" _n_jobs="" _space="both"
-_combat="off" _cv="" _volumes="on" _force="off" _hc_one_per_subject=""
+_combat="off" _combat_dir="" _cv="" _volumes="on" _force="off" _hc_one_per_subject=""
 _markers=() _chunks=()
 
 while (($#)); do
@@ -146,6 +150,7 @@ while (($#)); do
     --demographics) _demographics=$2; shift 2 ;;
     --marker) _markers+=("$2"); shift 2 ;;
     --combat) _combat="on"; shift ;;
+    --combat-dir) _combat="on"; _combat_dir=$2; shift 2 ;;
     --mode) _mode=$2; shift 2 ;;
     --matrices) _matrices=$2; shift 2 ;;
     --models) _models=$2; shift 2 ;;
@@ -227,7 +232,8 @@ n1_args=(--demographics "${_demographics}" --matrices "${_matrices}"
   --models "${_models}" --results "${_results}"
   --mode "${_mode}" --min-hc "${_min_hc}" --min-level-hc "${_min_level_hc}")
 [[ "${_mode}" == "extend" || "${_mode}" == "fit" ]] && n1_args+=(--models-out "${_models_out}")
-[[ "${_combat}" == "on" ]] && n1_args+=(--combat)
+[[ -z "${_combat_dir}" ]] && _combat_dir="$(dirname "${_matrices}")/.combat"
+[[ "${_combat}" == "on" ]] && n1_args+=(--combat-dir "${_combat_dir}")
 [[ -n "${_cv}" ]] && n1_args+=(--cv "${_cv}")
 [[ "${_force}" == "on" ]] && n1_args+=(--force)
 [[ -n "${_hc_one_per_subject}" ]] && n1_args+=(--hc-one-per-subject "${_hc_one_per_subject}")
@@ -248,7 +254,11 @@ else
   markers_run=("${_markers[@]}")
 fi
 
-input_kind=$([[ "${_combat}" == "on" ]] && echo "_combat" || echo "")
+if [[ "${_combat}" == "on" ]]; then
+  input_dir="${_combat_dir}/matrices" input_kind="_combat"
+else
+  input_dir="${_matrices}/matrices" input_kind=""
+fi
 # Tool output goes to the logs only (see nm_run_logged, lib_common.sh). One
 # log per marker, so parallel one-marker calls on the same --results (one job
 # per marker) never write to the same file.
@@ -258,9 +268,9 @@ if [[ "${_mode}" == "apply" ]]; then step_vol="4b"; else step_vol="4c"; fi
 for m in "${markers_run[@]}"; do
   n1_log="${logdir}/n01_transfer_models_${m}.log"
   if [[ "${_mode}" == "apply" ]]; then
-    echo "Step 4a. Scoring against $(nm_rel "${_models}"), ${m} ($(nm_rel "${_matrices}/matrices/${m}${input_kind}.parquet") -> $(nm_rel "${_results}"))"
+    echo "Step 4a. Scoring against $(nm_rel "${_models}"), ${m} ($(nm_rel "${input_dir}/${m}${input_kind}.parquet") -> $(nm_rel "${_results}"))"
   else
-    echo "Step 4a. Normative model transfer, ${m} ($(nm_rel "${_matrices}/matrices/${m}${input_kind}.parquet") -> $(nm_rel "${_results}"))"
+    echo "Step 4a. Normative model transfer, ${m} ($(nm_rel "${input_dir}/${m}${input_kind}.parquet") -> $(nm_rel "${_results}"))"
   fi
   echo "  log: $(nm_rel "${n1_log}")"
   nm_run_logged "${n1_log}" \
