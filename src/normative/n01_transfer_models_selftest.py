@@ -345,6 +345,61 @@ def test_assembly():
               np.array_equal(mm, truth["csf_outside_range"][rows]))
         check("read_to_file is column-major", mm.flags.f_contiguous)
 
+        # A later task file over the same voxels wins: run_voxels lists the
+        # per-voxel files after the apply kernel's, whose columns are NaN there.
+        holes = truth["zscore"].copy()
+        holes[:, 5:7] = np.nan
+        kern = [(mio.save_task(d, 0, np.stack([holes[:, :12].T] * 2)), 0, 12)]
+        fb_dir = os.path.join(d, "late")
+        os.makedirs(fb_dir)
+        late = [(mio.save_task(fb_dir, 5, np.stack([truth["zscore"][:, 5:7].T] * 2)), 5, 7)]
+        back = nm_matrix.read_voxel_parquet(
+            mio.write_from_tasks(kern + late, 0, n_subj, 12,
+                                 os.path.join(d, "late.parquet"), 3))
+        check("a later task file fills the voxels an earlier one left NaN",
+              np.array_equal(back, truth["zscore"][:, :12], equal_nan=True))
+
+        # fill_columns: one concatenation for one chunk per column, else
+        # column by column; the same values either way.
+        import pyarrow as pa
+
+        x = truth["csf_outside_range"].astype(np.float64)
+        one = pa.table({f"V{j}": x[:, j] for j in range(n_vox)})
+        many = pa.table({f"V{j}": pa.chunked_array([x[:2, j], x[2:, j]])
+                         for j in range(n_vox)})
+        got = [np.zeros((n, n_vox + 2)) for n in (n_subj, n_subj, len(rows))]
+        nm_matrix.fill_columns(got[0], 2, one)
+        nm_matrix.fill_columns(got[1], 2, many)
+        nm_matrix.fill_columns(got[2], 2, one, rows=rows)
+        check("fill_columns: single and multi-chunk tables give the same values",
+              np.array_equal(got[0][:, 2:], x) and np.array_equal(got[1][:, 2:], x))
+        check("fill_columns: rows picked in order",
+              np.array_equal(got[2][:, 2:], x[rows]))
+
+        # VoxelWriter leaves no .partial file when the block or a close
+        # fails, and the block's own error is the one raised.
+        def raise_in_writer(fail_close, fail_block):
+            out = os.path.join(d, "err.parquet")
+            try:
+                with nm_matrix.VoxelWriter(out, n_vox) as w:
+                    w.write(truth["zscore"])
+                    if fail_close:
+                        w._writer.close()
+                        w._writer = type("W", (), {"close": lambda self: (_ for _ in ()).throw(
+                            OSError("disk full"))})()
+                    if fail_block:
+                        raise ValueError("block")
+            except (ValueError, OSError) as e:
+                return type(e).__name__, os.path.exists(out + ".partial"), os.path.exists(out)
+            return None, os.path.exists(out + ".partial"), os.path.exists(out)
+
+        check("VoxelWriter: an error in the block removes the .partial file",
+              raise_in_writer(False, True) == ("ValueError", False, False))
+        check("VoxelWriter: a failed close raises and removes the .partial file",
+              raise_in_writer(True, False) == ("OSError", False, False))
+        check("VoxelWriter: a failed close does not hide the block's error",
+              raise_in_writer(True, True) == ("ValueError", False, False))
+
 
 def test_mad_bounds():
     print("\nrobust trim (mad_bounds)")
@@ -943,6 +998,61 @@ def test_apply_kernel():
     r = K.score_block(one, y[:, 2:3], csf[:, 2:3], wm[:, 2:3], ctx)
     check("kernel: a block with no voxel to score has no outputs",
           list(r["status"]) == [3] and unscored(r, 0))
+
+    # Rows the kernel cannot index safely go to the per-voxel path too, each
+    # broken so that only the check named fails.
+    D = rows["m"].shape[1]
+    n_w = rows["n_weights"].astype(int)
+    d0 = int(n_w.max()) - 1                          # a store narrower than voxel 0
+    iu_small = np.triu_indices(d0)
+    A_small = np.zeros((5, len(iu_small[0])))
+    for v in range(5):
+        A = np.zeros((D, D))
+        A[np.triu_indices(D)] = rows["A_triu"][v]
+        A_small[v] = A[:d0, :d0][iu_small]
+    narrow = {"m": rows["m"][:, :d0], "A_triu": A_small}
+    few_knots = rows["mean_knots"].copy()
+    few_knots[0, :, 6:] = np.nan                     # 6 knots: 2 B-splines each
+    for label, broken, v in (
+            ("more weights than the store holds", narrow, 0),
+            ("too few hyperparameters", {"hyp": rows["hyp"][:, :5]}, 0),
+            ("too few knots", {"mean_knots": few_knots,
+                               "n_weights": np.where(np.arange(5) == 0, n_w - 12, n_w)}, 0)):
+        r = K.score_block({**rows, **broken}, y, csf, wm, ctx)
+        check(f"kernel: {label} is left to the per-voxel path",
+              r["status"][v] == 3 and unscored(r, v), str(r["status"]))
+
+    # A voxel whose model knows no scan's level is skipped (status 1).
+    blind = {**rows, "be_map": rows["be_map"].copy()}
+    blind["be_map"][4, level_columns.index("Scanner=A")] = -1
+    r = K.score_block(blind, y, csf, wm, ctx)
+    check("kernel: a voxel that knows no scan's level is skipped",
+          r["status"][4] == 1 and unscored(r, 4) and r["n_unknown"][4] == 6,
+          f"{r['status']} {r['n_unknown']}")
+    attrs = {"be_level_columns": [], "batch_effect_dims": dims,
+             "covariates": ["Age", "probCSF", "probWM"]}
+    ctx0 = K.cohort_context(demo, attrs, ["Sex", "Scanner", "Sequence"])
+    r = K.score_block({**rows, "be_map": rows["be_map"][:, :0]}, y, csf, wm, ctx0)
+    check("kernel: a store with no level columns scores nothing, without an error",
+          list(r["status"]) == [1, 1, 1, 2, 1], str(r["status"]))
+
+    # A cohort with no controls: the MAD trim takes every row instead.
+    demo0 = demo.assign(hc=0)
+    ctx_nohc = K.cohort_context(demo0, {**attrs, "be_level_columns": level_columns},
+                                ["Sex", "Scanner", "Sequence"])
+    r = K.score_block(rows, y, csf, wm, ctx_nohc)
+    worst, same = 0.0, True
+    for v in range(5):
+        z, c_out, w_out, age = _kernel_reference(rows, demo0, y, csf, wm, dims,
+                                                 level_columns, v)
+        same &= (np.array_equal(np.isnan(z), np.isnan(r["z"][v]))
+                 and np.array_equal(c_out, r["csf_out"][v], equal_nan=True)
+                 and np.array_equal(w_out, r["wm_out"][v], equal_nan=True))
+        both = ~np.isnan(z)
+        if both.any():
+            worst = max(worst, float(np.max(np.abs(z[both] - r["z"][v][both]))))
+    check("kernel: with no controls, the trim over every row equals the reference",
+          same and worst < 1e-10, f"max |dz| {worst:.3g}")
 
     # B-spline values: scipy's, to the bit, at the ends and outside them.
     knots = np.r_[[-1.0] * 4, -0.2, 0.5, [2.0] * 4]

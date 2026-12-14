@@ -43,19 +43,29 @@ row describes (n_weights, n_var_weights, be_map), or whose A cannot be
 solved. score_block marks such a voxel with status 3 and writes nothing for
 it, and n01 scores it voxel by voxel after the kernel tasks.
 
-The module imports numpy only, so a worker process starts quickly.
+The module imports numpy and nmzarr.layout (numpy only), so a worker process
+starts quickly.
 """
 
+import os
 import pickle
+import sys
 import time
 import warnings
 
 import numpy as np
 
+_SRC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+from nmzarr.layout import CHUNK_VOXELS  # noqa: E402
+
 DEGREE = 3
 LOG_OFFSET = 1e-6
 N_MAD = 4
 TISSUE = ("probCSF", "probWM")
+# The batch effects cohort_context can give levels for (n01's BATCH_EFFECTS).
+BATCH_EFFECTS = ("Sex", "Scanner", "Sequence")
 
 # The model design this kernel implements, as a marker group's attributes
 # record it (n01_store.Family). Absent keys mean PCNtoolkit's default, which
@@ -63,8 +73,9 @@ TISSUE = ("probCSF", "probWM")
 _REGRESSION = {"type": "BLR", "warp_name": "warpsinharcsinh", "warp_reparam": True,
                "heteroskedastic": True, "fixed_effect": True,
                "fixed_effect_slope": False, "fixed_effect_var": False,
-               "ard": False, "n_gamma": 2}
-_ABSENT_MEANS = {"fixed_effect_slope": False, "fixed_effect_var": False, "ard": False,
+               "fixed_effect_var_slope": False, "ard": False, "n_gamma": 2}
+_ABSENT_MEANS = {"fixed_effect_slope": False, "fixed_effect_var": False,
+                 "fixed_effect_var_slope": False, "ard": False,
                  "include_linear": False, "y_transform": None, "transfered": False,
                  "basis_column": 0}
 
@@ -72,9 +83,9 @@ _ABSENT_MEANS = {"fixed_effect_slope": False, "fixed_effect_var": False, "ard": 
 # The store arrays score_block reads (nmzarr 0.3); the rest are never read.
 STORE_ARRAYS = ("has_model", "cov_used", "n_weights", "n_var_weights", "m", "A_triu",
                 "hyp", "mean_knots", "inscaler", "outscaler", "be_map", "cov_ranges")
-# One task reads and scores this many voxels: the store's inner chunk
-# (nmzarr.layout.CHUNK_VOXELS), so no chunk is decompressed twice.
-STORE_BLOCK = 4096
+# One task reads and scores this many voxels: the store's inner chunk, so no
+# chunk is decompressed twice.
+STORE_BLOCK = CHUNK_VOXELS
 # Bytes of design matrix (voxels x scans x weights, float64) scored at once.
 WORK_BYTES = 64e6
 
@@ -92,8 +103,12 @@ def design_problems(attrs):
     """Why a marker group's models are not the design above ([] if they are)."""
     mean = attrs.get("basis_mean") or {}
     part = mean.get("part") if mean.get("basis_function") == "CompositeBasis" else mean
+    regression = dict(attrs.get("regression") or {})
+    if isinstance(regression.get("warp_name"), str):
+        # The fork matches the warp's name in any case (BLR.get_warp).
+        regression["warp_name"] = regression["warp_name"].lower()
     problems = (
-        _mismatches(attrs.get("regression"), _REGRESSION, "regression.")
+        _mismatches(regression, _REGRESSION, "regression.")
         + _mismatches(attrs.get("regression_state"), {"transfered": False}, "regression_state.")
         + _mismatches(part, {"basis_name": "bspline", "degree": DEGREE,
                              "include_linear": False}, "basis_mean.")
@@ -110,6 +125,9 @@ def design_problems(attrs):
     if mean.get("basis_function") != "CompositeBasis" and len(covs) > 1:
         problems.append("basis_mean is not a CompositeBasis but there are several covariates")
     dims = list(attrs.get("batch_effect_dims") or [])
+    other = [d for d in dims if d not in BATCH_EFFECTS]
+    if other:
+        problems.append(f"batch effects {other} are not among {list(BATCH_EFFECTS)}")
     for col in attrs.get("be_level_columns") or []:
         effect = col.split("=", 1)[0]
         if "=" not in col or effect not in dims:
@@ -312,7 +330,9 @@ def score_block(rows, y32, csf32, wm32, ctx):
         expect = np.arange(sub.shape[1])[None, :]
         good = np.where(expect < width[:, None], srt == expect, True).all(axis=1)
         lc = ctx["level_col"][:, e]                                   # (n,)
-        code = np.where(lc[None, :] >= 0, be_map[:, np.maximum(lc, 0)], -1)  # (V, n)
+        code = np.full((V, n), -1, dtype=np.int64)
+        if be_map.shape[1]:
+            code = np.where(lc[None, :] >= 0, be_map[:, np.maximum(lc, 0)], -1)
         known &= code >= 0
         codes.append(code)
         widths.append(np.where(good, width, -1))
@@ -331,12 +351,6 @@ def score_block(rows, y32, csf32, wm32, ctx):
     n_basis = n_knots - DEGREE - 1
     n_used = used.sum(axis=1)
     width_mean = (np.where(used, n_basis, 0)).sum(axis=1) + 1 + sum(np.maximum(w, 0) for w in widths)
-    bad = (has & ((width_mean != np.asarray(rows["n_weights"], dtype=np.int64))
-                  | (n_used + 1 != np.asarray(rows["n_var_weights"], dtype=np.int64))
-                  | np.any([w < 0 for w in widths], axis=0)))
-    status = np.where(bad & (status == 0), 3, status)
-    todo = np.flatnonzero(status == 0)
-
     hyp = np.asarray(rows["hyp"], dtype=np.float64)
     outsc = np.asarray(rows["outscaler"], dtype=np.float64)
     m_all = np.asarray(rows["m"], dtype=np.float64)
@@ -344,6 +358,18 @@ def score_block(rows, y32, csf32, wm32, ctx):
     D = m_all.shape[1]
     iu = np.triu_indices(D)
     weights = np.asarray(rows["n_weights"], dtype=np.int64)
+    # A row this module cannot index safely also goes to the per-voxel path:
+    # more weights than the store holds, fewer hyperparameters than the
+    # variance and warp need, or a basis whose knots cannot hold a cubic
+    # piece on each side of an interval (bspline_rows reads t[l + DEGREE]).
+    bad = (has & ((width_mean != weights)
+                  | (n_used + 1 != np.asarray(rows["n_var_weights"], dtype=np.int64))
+                  | np.any([w < 0 for w in widths], axis=0)
+                  | (weights <= 0) | (weights > D)
+                  | (n_used + 3 > hyp.shape[1])
+                  | (used & (n_knots < 2 * DEGREE + 1)).any(axis=1)))
+    status = np.where(bad & (status == 0), 3, status)
+    todo = np.flatnonzero(status == 0)
 
     # One pass per (number of weights): the solves are then plain d x d.
     for d in np.unique(weights[todo]):
@@ -360,7 +386,8 @@ def score_block(rows, y32, csf32, wm32, ctx):
                 phiv.append(None)
                 continue
             h = np.flatnonzero(u)
-            xs = (clamped[c][g[h]] - insc[g[h], j, 0][:, None]) / insc[g[h], j, 1][:, None]
+            with np.errstate(all="ignore"):  # a zero scale: inf, as per voxel
+                xs = (clamped[c][g[h]] - insc[g[h], j, 0][:, None]) / insc[g[h], j, 1][:, None]
             xs = np.where(ok[h], xs, 0.0)  # rows not scored: any finite value
             vals, first = bspline_rows(xs, knots_all[g[h], j], n_knots[g[h], j])
             pos = col[h][:, None, None] + first[..., None] + np.arange(DEGREE + 1)
@@ -392,8 +419,6 @@ def score_block(rows, y32, csf32, wm32, ctx):
         lin = lin + np.take_along_axis(hyp[g], nu[:, None], axis=1)
         g0 = np.take_along_axis(hyp[g], (nu + 1)[:, None], axis=1)
         g1 = np.take_along_axis(hyp[g], (nu + 2)[:, None], axis=1)
-        delta = np.exp(g1)
-        beta = np.exp(lin) / delta ** 2
 
         A = np.zeros((G, D, D))
         A[:, iu[0], iu[1]] = a_triu[g]
@@ -401,14 +426,16 @@ def score_block(rows, y32, csf32, wm32, ctx):
         A = A[:, :d, :d]
         sol, failed = _solve(A, np.swapaxes(Phi, 1, 2))            # (G, d, n)
         status[g[failed]] = 3
-        quad = np.einsum("gnd,gdn->gn", Phi, sol)
-        mu = np.einsum("gnd,gd->gn", Phi, m_all[g, :d])
-        s2 = 1 / beta + quad
-
-        b = np.exp(g1)
-        a = -g0 * b
-        ys = (y[g] - outsc[g, 0][:, None]) / outsc[g, 1][:, None]
-        with np.errstate(invalid="ignore", over="ignore"):
+        # A degenerate scaler or hyperparameter gives inf or NaN here, as on
+        # the per-voxel path, which does not print numpy's warnings either.
+        with np.errstate(all="ignore"):
+            b = np.exp(g1)
+            a = -g0 * b
+            beta = np.exp(lin) / b ** 2
+            quad = np.einsum("gnd,gdn->gn", Phi, sol)
+            mu = np.einsum("gnd,gd->gn", Phi, m_all[g, :d])
+            s2 = 1 / beta + quad
+            ys = (y[g] - outsc[g, 0][:, None]) / outsc[g, 1][:, None]
             zz = (np.sinh(b * np.arcsinh(ys) - a) - mu) / np.sqrt(s2)
         z[g] = np.where(ok & ~failed[:, None], zz, np.nan)
 
