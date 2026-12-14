@@ -70,9 +70,10 @@ voxel's PCNtoolkit model from its store row, and the extension and
 prediction go through n01_blr, which repeats the fork's arithmetic without
 its xarray layer (the same numbers, about five times faster), --cv folds
 included. --mode apply builds no model objects: n01_apply_kernel scores
-blocks of voxels straight from the store's arrays (the same outputs, in
-microseconds per voxel instead of milliseconds). A store whose design the
-kernel does not implement, or --per-voxel, takes the voxel-by-voxel path.
+blocks of voxels straight from the store's arrays (the same outputs, far
+faster). A store whose design the kernel does not implement, or --per-voxel,
+takes the voxel-by-voxel path, and so do the single voxels the kernel
+cannot score.
 
 Running: every voxel runs in one pool of --n-jobs workers. The marker,
 probCSF and probWM matrices are read at the same time (one process each,
@@ -116,10 +117,10 @@ import n01_apply_kernel  # noqa: E402  (beside this file; numpy only)
 def require_pcntoolkit():
     """Import pcntoolkit, or stop with how to build the venv.
 
-    Imported only where a model is fitted or rebuilt (about 5 s), not at the
-    top: the pure helpers stay importable without the venv
-    (src/normative/n01_transfer_models_selftest.py relies on that), and
-    --mode apply's kernel never needs it.
+    Imported only where a model is fitted or rebuilt (it is slow to
+    import), not at the top: the pure helpers stay importable without the
+    venv (src/normative/n01_transfer_models_selftest.py relies on that), and
+    --mode apply's kernel needs it only for the voxels it cannot score.
     """
     try:
         import pcntoolkit  # noqa: F401
@@ -1476,7 +1477,10 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
 
     kernel: (store path, marker) to score with n01_apply_kernel (--mode
     apply). Its tasks are whole inner chunks of the store, which each worker
-    reads itself; nothing is copied to scratch.
+    reads itself; nothing is copied to scratch. The voxels the kernel cannot
+    score (status "per_voxel") are then scored with _worker_batch in the same
+    pool (_per_voxel_tasks); their task files come last in the list, so
+    they replace the kernel's NaN columns for those voxels.
 
     Returns (metrics rows, tally, age_count, age_max, n_models, task files).
     """
@@ -1515,42 +1519,67 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
     busy = 0.0
     done = 0
     next_report = 0.1
+    per_voxel = []
     t_loop = time.perf_counter()
+
+    def worker_call(g, lo, rows, cols, ctx, out_dir):
+        return delayed(_worker_batch)(g, lo, rows, ctx, out_dir, metrics, *cols,
+                                      n_synth, min_hc, do_cv, n_folds, seed, mode,
+                                      want_records)
+
+    def collect(results, files, report=True):
+        nonlocal busy, age_count, age_max, n_models, done, next_report
+        for batch, b_age_count, b_age_max, config, block, task_file, seconds in results:
+            busy += seconds
+            age_count += b_age_count
+            age_max = np.maximum(age_max, b_age_max)
+            for i, row, status, ill in batch:
+                if status == "per_voxel":
+                    per_voxel.append(i)
+                    continue
+                tally[status] += 1
+                # ill_conditioned is a subset of "ok", not a fifth bucket.
+                if ill:
+                    tally["ill_conditioned"] += 1
+                if row is not None:
+                    out_rows.append(row)
+            if task_file is not None:
+                files.append(task_file)
+            if block is not None:
+                writer.put_block(*block, config)
+                n_models += len(block[0])
+            if not report:
+                continue
+            done += len(batch)
+            if done >= next_report * n_vox_run:
+                print(f"[{marker}]   {done}/{n_vox_run} voxels "
+                      f"({100 * done / n_vox_run:.0f}%), "
+                      f"{time.perf_counter() - t_loop:.0f}s", flush=True)
+                next_report += 0.1
+
     # One thread per worker (BLAS, OpenMP, numexpr). Otherwise loky gives each
     # worker cpu_count / n_jobs threads, which oversubscribes the node, and
     # numexpr refuses more than NUMEXPR_MAX_THREADS (lib_env.sh) on import.
     with parallel_config(backend="loky", inner_max_num_threads=1):
-        results = Parallel(n_jobs=n_jobs, temp_folder=scratch,
-                           return_as="generator_unordered")(
+        collect(Parallel(n_jobs=n_jobs, temp_folder=scratch,
+                         return_as="generator_unordered")(
             (delayed(n01_apply_kernel.score_task)(*g, lo, rows, ctx_path, task_dir,
                                                   metrics, *cols)
-             if kernel else
-             delayed(_worker_batch)(g, lo, rows, ctx_path, task_dir, metrics, *cols,
-                                    n_synth, min_hc, do_cv, n_folds, seed, mode,
-                                    want_records))
-            for g, lo, rows, cols in tasks)
-    for batch, b_age_count, b_age_max, config, block, task_file, seconds in results:
-        busy += seconds
-        age_count += b_age_count
-        age_max = np.maximum(age_max, b_age_max)
-        for _i, row, status, ill in batch:
-            tally[status] += 1
-            # ill_conditioned is a subset of "ok", not a fifth bucket.
-            if ill:
-                tally["ill_conditioned"] += 1
-            if row is not None:
-                out_rows.append(row)
-        if task_file is not None:
-            task_files.append(task_file)
-        if block is not None:
-            writer.put_block(*block, config)
-            n_models += len(block[0])
-        done += len(batch)
-        if done >= next_report * n_vox_run:
-            print(f"[{marker}]   {done}/{n_vox_run} voxels "
-                  f"({100 * done / n_vox_run:.0f}%), {time.perf_counter() - t_loop:.0f}s",
-                  flush=True)
-            next_report += 0.1
+             if kernel else worker_call(g, lo, rows, cols, ctx_path, task_dir))
+            for g, lo, rows, cols in tasks), task_files)
+        late_files = []
+        if per_voxel:
+            fb_tasks = _per_voxel_tasks(marker, sorted(per_voxel), group, demo,
+                                        (micro, prob_csf, prob_wm), scratch,
+                                        voxels_per_task)
+            if fb_tasks is None:
+                tally["error"] += len(per_voxel)
+            else:
+                fb_ctx, fb_dir, fb_tasks = fb_tasks
+                collect(Parallel(n_jobs=n_jobs, temp_folder=scratch,
+                                 return_as="generator_unordered")(
+                    worker_call(g, lo, rows, cols, fb_ctx, fb_dir)
+                    for g, lo, rows, cols in fb_tasks), late_files, report=False)
     loop = time.perf_counter() - t_loop
     # The idle workers would otherwise keep their memory while the outputs
     # are written.
@@ -1566,8 +1595,56 @@ def run_voxels(marker, ranges, group, demo, micro, prob_csf, prob_wm, scratch,
           f"{tally['skipped']} skipped ({skip_why}), "
           f"{tally['no_model']} no UKB model, {tally['error']} errored -- "
           f"{loop:.1f}s, workers busy {100 * busy / (n_jobs * max(loop, 1e-9)):.0f}%", flush=True)
+    # write_from_tasks applies the files in order: the per-voxel files go
+    # last, over the kernel's NaN columns for the same voxels.
     task_files.sort(key=lambda t: t[1])
-    return out_rows, tally, age_count, age_max, n_models, task_files
+    late_files.sort(key=lambda t: t[1])
+    return out_rows, tally, age_count, age_max, n_models, task_files + late_files
+
+
+def _per_voxel_tasks(marker, voxels, group, demo, matrices, scratch, voxels_per_task):
+    """_worker_batch tasks for the voxels the apply kernel could not score.
+
+    voxels: their indices in the store, sorted. Each store inner chunk that
+    holds some of them has its rows copied to scratch; each task is a run
+    of consecutive voxels, so its task file covers those voxels only.
+    Returns (context path, task dir, [(indices, lo, rows, cols)]), or None
+    when pcntoolkit is not importable (the voxels then count as errors).
+    """
+    import n01_store
+
+    print(f"[{marker}] {len(voxels)} voxel(s) the apply kernel cannot score (weights "
+          "that do not match the design, or a singular A); scoring them voxel by "
+          "voxel", flush=True)
+    try:
+        require_pcntoolkit()
+    except SystemExit as e:
+        print(f"[{marker}] WARNING: {e}\n[{marker}] Those {len(voxels)} voxel(s) "
+              "count as errored.", file=sys.stderr, flush=True)
+        return None
+    ctx_path = os.path.join(scratch, "context_per_voxel.pkl")
+    with open(ctx_path, "wb") as f:
+        pickle.dump({"demo": demo, "fam_attrs": dict(group.attrs), "layout": None}, f,
+                    protocol=pickle.HIGHEST_PROTOCOL)
+    task_dir = os.path.join(scratch, "tasks_per_voxel")
+    os.makedirs(task_dir, exist_ok=True)
+    step = n01_apply_kernel.STORE_BLOCK
+    tasks = []
+    for b0 in sorted({v // step * step for v in voxels}):
+        lo, hi = b0, min(b0 + step, group["has_model"].shape[0])
+        rel = [v - lo for v in voxels if lo <= v < hi]
+        rows = n01_store.read_rows_to_files(group, lo, hi,
+                                            os.path.join(scratch, f"rows_pv_{lo}"))
+        cols = [_columns(m, lo, hi) for m in matrices]
+        run = [rel[0]]
+        for i in rel[1:] + [None]:
+            if i is not None and i == run[-1] + 1 and len(run) < voxels_per_task:
+                run.append(i)
+                continue
+            tasks.append((run, lo, rows, cols))
+            if i is not None:
+                run = [i]
+    return ctx_path, task_dir, tasks
 
 
 def print_apply_summary(marker, demo, tally, age_count, age_max, rows):
@@ -2030,7 +2107,7 @@ def main(argv=None):
             store, prior_root, group = open_model_store(args.models_dir, marker, n_vox)
         # --mode apply scores with the vectorised kernel when the store holds
         # the design it implements; otherwise voxel by voxel, through
-        # PCNtoolkit's objects (the same z, about 1000 times slower).
+        # PCNtoolkit's objects (the same z, much more slowly).
         kernel = False
         if mode == APPLY_MODE:
             problems = n01_apply_kernel.design_problems(dict(group.attrs))

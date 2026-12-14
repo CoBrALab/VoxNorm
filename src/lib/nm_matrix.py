@@ -80,8 +80,8 @@ def fill_columns(arr, c0, tbl, rows=None):
     """arr[:, c0 + j] = column j of tbl (rows: only these rows, in this order).
 
     A table read from one row group holds one chunk per column: those are
-    joined and converted in one call, which is a few times faster than a
-    to_numpy() per column at ~300k columns. Otherwise column by column.
+    joined and converted in one call, faster than a to_numpy() per column
+    at ~300k columns. Otherwise column by column.
     """
     cols = tbl.columns
     if cols and all(c.num_chunks == 1 for c in cols):
@@ -179,7 +179,7 @@ class VoxelWriter:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         # Buffered: the writer emits a few small writes per column (300k
         # columns), which on a network file system cost far more than the
-        # encoding (about 40 times as long, measured on scratch).
+        # encoding.
         self._sink = pa.output_stream(self._tmp, buffer_size=WRITE_BUFFER)
         self._writer = pq.ParquetWriter(
             self._sink, self.schema, compression="zstd",
@@ -200,12 +200,21 @@ class VoxelWriter:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        self._writer.close()
-        self._sink.close()
-        if exc_type is None:
-            os.replace(self._tmp, self.path)
-        else:
-            os.remove(self._tmp)
+        # The buffered sink reports a failed write (a full disk) only when it
+        # is flushed: if either close raises, the sink is still closed and
+        # the partial file removed.
+        ok = False
+        try:
+            try:
+                self._writer.close()
+            finally:
+                self._sink.close()
+            ok = exc_type is None
+        finally:
+            if ok:
+                os.replace(self._tmp, self.path)
+            elif os.path.exists(self._tmp):
+                os.remove(self._tmp)
 
 
 # Rows per row group when write_voxel_matrix writes a whole in-memory matrix
