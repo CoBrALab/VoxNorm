@@ -73,6 +73,9 @@ acquisition has no diffusion-weighted shell.
 
 Multi-shell NODDI via AMICO on the shell-subsetted, eddy-corrected data.
 Warns and skips when no shell near the targets has enough directions.
+It sets `DIPY_HOME` to a folder in its temporary directory and ignores any
+`DIPY_HOME` already set. The worker computes the rotation-matrix file that
+AMICO needs there.
 ```
 
 ```{describe} dwi_render_qc.py --out <png> --mask <mask> [--title <text>] <MARKER>=<map> [...]
@@ -88,9 +91,9 @@ QC images share.
 
 ```{describe} d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
 
-:Requires: `<study_path>/<subject>/` with the shell-subsetted `dwi.nii.gz`, `mask.nii.gz` and the gradient files
+:Requires: `<study_path>/<subject>/` with the shell-subsetted `dwi.nii.gz`, `mask.nii.gz` and the gradient files; optionally `DIPY_HOME`
 :Tools: the DWI Python environment ({envvar}`NM_DWI_VENV`), `dmri-amico`
-:Writes: `noddi_ICVF.nii.gz`, `noddi_ISOVF.nii.gz`, `noddi_OD.nii.gz` and AMICO's raw output under `<output_path>`
+:Writes: `noddi_ICVF.nii.gz`, `noddi_ISOVF.nii.gz`, `noddi_OD.nii.gz` and AMICO's raw output under `<output_path>`; AMICO's rotation-matrix file under `DIPY_HOME` (default `<study_path>/dipy_home`)
 :QC checks: none
 
 The Python worker d05 runs inside the DWI environment. Accepts both older
