@@ -4,15 +4,15 @@
 Expects <study_path>/<subject>/ to already contain the shell-subsetted
 dwi.nii.gz and its mask.nii.gz, matching the bval/bvec passed in.
 
+AMICO reads its rotation matrices from DIPY_HOME. If DIPY_HOME is unset, it is
+set to <study_path>/dipy_home, so that parallel runs never share one folder.
+
 Usage: d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
 """
 
 import os
 import shutil
 import sys
-
-import amico
-import amico.lut
 
 # Kernel directions on the half sphere: AMICO's default for generate_kernels.
 NDIRS = 500
@@ -65,6 +65,12 @@ def main():
     bvec = sys.argv[5]
     shells = [float(b) for b in sys.argv[6].split(",")]
 
+    # DIPY reads DIPY_HOME when it is imported, so set it before importing amico.
+    os.environ.setdefault("DIPY_HOME", os.path.join(study_path, "dipy_home"))
+    os.makedirs(os.environ["DIPY_HOME"], exist_ok=True)
+    import amico
+    import amico.lut
+
     os.makedirs(output_path, exist_ok=True)
     scheme = os.path.join(study_path, subject, "amico.scheme")
 
@@ -84,10 +90,8 @@ def main():
     ae.set_config("nthreads", 1)
     ae.set_config("BLAS_nthreads", 1)
 
-    # generate_kernels reads AMICO's rotation matrices from DIPY_HOME, which
-    # d05_fit_noddi.sh points at this run's temporary folder. Compute the one
-    # file it needs (about a second) instead of relying on amico.setup()
-    # having been run once in the user's home folder.
+    # generate_kernels reads AMICO's rotation matrices from DIPY_HOME.
+    # Compute the one file this run needs.
     amico.lut.precompute_rotation_matrices(LMAX, NDIRS)
     ae.generate_kernels(lmax=LMAX, ndirs=NDIRS)
     ae.load_kernels()
