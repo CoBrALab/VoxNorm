@@ -121,8 +121,8 @@ your controls should score close to mean 0, SD 1.
 ## Scaling to a cohort
 
 Steps 0 and 1 process one session per call. In section 1, the lister wrote
-one command per ready session to each joblist. Each line is a complete
-`apptainer run` command. Run `joblist_dwi.txt` first, then
+one command per ready session to each joblist. Because the lister ran in the
+container, each line is a complete `apptainer run` command. Run `joblist_dwi.txt` first, then
 `joblist_anat.txt`, with one line per scheduler task or with GNU parallel:
 
 ```bash

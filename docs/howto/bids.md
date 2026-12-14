@@ -28,9 +28,11 @@ session to each joblist. Its summary lists the sessions that cannot run as
 they are, with the reason. Columns and options:
 [voxnorm list-inputs](../reference/cli/nm_list_inputs.md).
 
-Each joblist line is a complete `apptainer run` command for one session. It
-names the same `VoxNorm.sif` and binds the dataset and the `results/` folder,
-so it runs from the host shell or from a scheduler task.
+When the lister runs in the container, each joblist line is a complete
+`apptainer run` command for one session. It names the same `VoxNorm.sif` and
+binds the dataset and the `results/` folder, so it runs from the host shell or
+from a scheduler task. On a native install, each line calls the `bin/` script
+of the step instead.
 
 If step 1 must register through an
 [intermediate template](anat.md#optional-intermediary-registration-template),
@@ -62,12 +64,13 @@ parallel -j 4 < joblist_dwi.txt
 parallel -j 4 < joblist_anat.txt
 ```
 
- Step 1 reads the FA, MD and NODDI
-maps that step 0 wrote to the same `results/` folder.
+Step 1 reads the FA, MD and NODDI maps that step 0 wrote to the same
+`results/` folder.
 
 A session with no reverse phase-encoded DWI (`dwi_route` is `synb0` in
-`inputs.tsv`) stops at the start of step 0 in the container. Run step 0 for
-those sessions on a host install (see
+`inputs.tsv`) cannot run step 0 in the container. The lister in the container
+leaves these sessions out of `joblist_dwi.txt` and lists them in its summary.
+Run step 0 for those sessions on a host install (see
 [Native install](../installation.md#route-2-native-install)), then run their
 step-1 lines as usual.
 
