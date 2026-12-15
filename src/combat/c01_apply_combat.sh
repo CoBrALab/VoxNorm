@@ -17,7 +17,8 @@
 #                         under apply: every marker with a model in --models.
 #   --matrices DIR         step 2's output folder; default NM_MATRICES_DIR
 #   --models DIR           apply only, required: the models/ folder of a fit
-#   --output-dir DIR       default .combat/, beside --matrices
+#   --output-dir DIR       default: beside --matrices, .combat/ for a build
+#                          named .matrices, else <build>_combat/
 #   --priors DIR           fit only; default NM_COMBAT_PRIORS_DIR
 #   --min-per-batch-hc N   fit only; default NM_COMBAT_MIN_PER_BATCH_HC
 #   --eb-iter N             fit only; default NM_COMBAT_EB_ITER
@@ -69,7 +70,8 @@ Inputs:
                      marker in --models under apply)
 
 Outputs:
-  --output-dir DIR   default .combat/, beside --matrices; holds models/ (fit),
+  --output-dir DIR   default: beside --matrices, .combat/ (or <build>_combat/
+                     for a build not named .matrices); holds models/ (fit),
                      matrices/<marker>_combat.parquet, matrices/ids_<marker>_combat.txt,
                      qc/ (fit), logs/, demographics_combat.tsv
 
@@ -106,6 +108,10 @@ while (($#)); do
     --matrices) _matrices=$2; shift 2 ;;
     --models) _models=$2; shift 2 ;;
     --output-dir) _output=$2; shift 2 ;;
+    --models-out)
+      echo "Error: --models-out was removed; a fit writes its models to <output-dir>/models." >&2
+      echo "  Use --output-dir DIR to choose where all ComBat output goes." >&2
+      exit 1 ;;
     --priors) _priors=$2; _fit_only+=("$1"); shift 2 ;;
     --min-per-batch-hc) _min_per_batch_hc=$2; _fit_only+=("$1"); shift 2 ;;
     --eb-iter) _eb_iter=$2; _fit_only+=("$1"); shift 2 ;;
@@ -186,7 +192,9 @@ fi
 
 nm_require_matrix_build "${_matrices}" || exit 1
 matrix_dir="${_matrices}/matrices"
-[[ -z "${_output}" ]] && _output="$(dirname "${_matrices}")/.combat"
+[[ -z "${_output}" ]] && _output=$(nm_combat_default_dir "${_matrices}")
+nm_combat_check_dirs "${_output}" "${_matrices}" || exit 1
+nm_combat_record_source "${_output}" "${_matrices}"
 _models_out="${_output}/models"
 
 if [[ "${_mode}" == "fit" ]]; then

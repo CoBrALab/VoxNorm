@@ -49,7 +49,13 @@ priors.
 
 ```{option} --output-dir DIR
 The folder for all the output of the step; see [Output](#output). Default:
-`.combat/`, beside `--matrices` (`results/.combat` for `results/.matrices`).
+beside `--matrices`, `.combat/` for a build named `.matrices`
+(`results/.combat` for `results/.matrices`), else `<build>_combat/`
+(`results/matrices_v2_combat` for `results/matrices_v2`). The step refuses a
+folder that is the matrix build or a parent of it, and a folder that holds
+ComBat output of another build (its `source.txt` names the build). This
+option replaces `--models-out`: a fit writes its models to
+`<output-dir>/models/`.
 ```
 
 The options from `--priors` to `--hc-one-per-subject` are `fit` only. Under
@@ -160,13 +166,14 @@ everything.
 
 ## Output
 
-Under `--output-dir` (default `.combat/`, beside `--matrices`):
+Under `--output-dir` (by default `.combat/` or `<build>_combat/`, beside `--matrices`):
 
 | File | Content |
 | --- | --- |
 | `models/<marker>.npz` | `fit` only: the model of each marker; see [File formats](../file_formats.md#combat-models) |
 | `matrices/<marker>_combat.parquet`, `matrices/ids_<marker>_combat.txt` | the harmonized matrix and its rows |
 | `demographics_combat.tsv` | your table with `batch` collapsed to `combat_ukb`; written once per run |
+| `source.txt` | the matrix build this output came from; a run on another build is refused |
 | `qc/stats.tsv` | one row per marker; see [File formats](../file_formats.md#combat-qc-statistics) |
 | `qc/stats_by_batch.tsv` | one row per marker and batch |
 | `qc/skipped_voxels.png` | the voxels ComBat did not correct, and why: one row per marker, one column for all batches and one per batch |

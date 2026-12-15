@@ -29,7 +29,8 @@
 #                           instead of the raw denoised ones, taking Scanner
 #                           from the 'batch' column with Sequence=UKB.
 #   --combat-dir DIR        step 3's output folder; implies --combat.
-#                           Default .combat/, beside --matrices.
+#                           Default: beside --matrices, .combat/ for a build
+#                           named .matrices, else <build>_combat/.
 #   --matrices DIR          step 2's output folder; default NM_MATRICES_DIR
 #                           (marker and probCSF/probWM matrices in matrices/)
 #   --models DIR            extend: default NM_NM_PRIORS_DIR; apply: required;
@@ -111,8 +112,8 @@ Inputs:
                      matrices/<marker>.parquet and probCSF/probWM.parquet
                      (default: NM_MATRICES_DIR)
   --combat-dir DIR   step 3's output folder, implies --combat; reads
-                     matrices/<marker>_combat.parquet (default: .combat/,
-                     beside --matrices)
+                     matrices/<marker>_combat.parquet (default: .combat/ or
+                     <build>_combat/, beside --matrices)
   --manifest F       default: <--matrices>/manifest.tsv
   --models DIR       the model store: extend starts from it (default:
                      NM_NM_PRIORS_DIR); apply scores against it (required);
@@ -232,7 +233,7 @@ n1_args=(--demographics "${_demographics}" --matrices "${_matrices}"
   --models "${_models}" --results "${_results}"
   --mode "${_mode}" --min-hc "${_min_hc}" --min-level-hc "${_min_level_hc}")
 [[ "${_mode}" == "extend" || "${_mode}" == "fit" ]] && n1_args+=(--models-out "${_models_out}")
-[[ -z "${_combat_dir}" ]] && _combat_dir="$(dirname "${_matrices}")/.combat"
+[[ -z "${_combat_dir}" ]] && _combat_dir=$(nm_combat_default_dir "${_matrices}")
 [[ "${_combat}" == "on" ]] && n1_args+=(--combat-dir "${_combat_dir}")
 [[ -n "${_cv}" ]] && n1_args+=(--cv "${_cv}")
 [[ "${_force}" == "on" ]] && n1_args+=(--force)

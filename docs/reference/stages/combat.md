@@ -9,7 +9,7 @@ folder). The Python worker below takes `--matrices-dir` (that folder's
 
 :Requires: step-2 matrices and ids files; under `fit` the ComBat priors, under `apply` the models
 :Tools: the ComBat Python environment ({envvar}`NM_COMBAT_VENV`)
-:Writes: under `--output-dir` (default `.combat/`, beside `--matrices`): `models/<marker>.npz` under `fit`; `matrices/<marker>_combat.parquet`, `matrices/ids_<marker>_combat.txt`; `qc/` under `fit` only (two tables and four images, one row per marker; each marker's QC data in `qc/.markers/`); `demographics_combat.tsv` (from the first marker started); and `logs/c01_apply_combat_<marker>.log`
+:Writes: under `--output-dir` (default beside `--matrices`: `.combat/` for a build named `.matrices`, else `<build>_combat/`): `source.txt` (the matrix build); `models/<marker>.npz` under `fit`; `matrices/<marker>_combat.parquet`, `matrices/ids_<marker>_combat.txt`; `qc/` under `fit` only (two tables and four images, one row per marker; each marker's QC data in `qc/.markers/`); `demographics_combat.tsv` (from the first marker started); and `logs/c01_apply_combat_<marker>.log`
 :QC checks: none
 
 Same options and defaults as the entry point. Refuses a `fit`-only option

@@ -5,7 +5,8 @@
 # Run by hand: it needs a demographics TSV this pipeline cannot generate,
 # and a matrix build to run against.
 #
-# nm_3_combat.sh writes everything to .combat/, beside the matrix build, so
+# nm_3_combat.sh writes everything to .combat/ (<build>_combat/ for a build
+# not named .matrices), beside the matrix build, so
 # run it on a matrix build whose parent folder you can write into.
 #
 # Prerequisites this script does NOT do for you:
@@ -23,7 +24,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 usage="Usage: smoke_test_combat.sh <demographics.tsv> <matrices_dir>"
 DEMOGRAPHICS="${1:?${usage}}"
 matrices_dir="${2:?${usage}}/matrices"
-combat_dir="$(dirname "${2}")/.combat"
+# The default ComBat output folder (nm_combat_default_dir, lib_common.sh).
+build="${2%/}"
+if [[ "$(basename "${build}")" == ".matrices" ]]; then
+  combat_dir="$(dirname "${build}")/.combat"
+else
+  combat_dir="${build}_combat"
+fi
 for m in FA MD ICVF ISOVF OD; do
   [[ -f "${matrices_dir}/${m}.parquet" && -f "${matrices_dir}/ids_${m}.txt" ]] \
     || { echo "Error: ${matrices_dir}/${m}.parquet or ids_${m}.txt not found -- run nm_2_matrices.sh first" >&2; exit 1; }

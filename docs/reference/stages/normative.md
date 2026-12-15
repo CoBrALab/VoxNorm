@@ -111,8 +111,9 @@ and require `scanner` and `sequence` columns, used as given.
 ```
 
 ```{option} --combat-dir DIR
-Step 3's output folder. Implies `--combat`. Default: `.combat/`, beside
-`--matrices`. The wrapper gives the worker `--input-matrix` and
+Step 3's output folder. Implies `--combat`. Default: `.combat/` beside
+`--matrices` for a build named `.matrices`, else `<build>_combat/`. A folder
+whose `source.txt` names another build is refused. The wrapper gives the worker `--input-matrix` and
 `--input-ids` in this folder's `matrices/`.
 ```
 

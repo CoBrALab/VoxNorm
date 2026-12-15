@@ -74,7 +74,9 @@ to absorb; the `batch` column must exist but its values are not used.
 
 ```{option} --combat-dir DIR
 Step 3's output folder (its `--output-dir`). Implies `--combat`. Default:
-`.combat/`, beside `--matrices`.
+step 3's default for `--matrices`: `.combat/` beside a build named
+`.matrices`, else `<build>_combat/`. The step refuses a folder that step 3
+wrote for another build.
 ```
 
 ```{option} --matrices DIR

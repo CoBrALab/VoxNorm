@@ -1861,12 +1861,14 @@ def build_argparser():
                         "(Models_n<MARKER>.zarr, an nmzarr store). Default "
                         "<results-dir>/extended_models.")
     p.add_argument("--combat", action="store_true",
-                   help="read <marker>_combat.parquet and take Scanner from the "
-                        "'batch' column with Sequence=UKB; otherwise read "
-                        "<marker>.parquet and require 'scanner'/'sequence' columns")
+                   help="model the ComBat-harmonized matrix (--input-matrix and "
+                        "--input-ids: step 3's matrices/<marker>_combat.parquet and "
+                        "ids_<marker>_combat.txt) and take Scanner from the 'batch' "
+                        "column with Sequence=UKB; otherwise read <marker>.parquet "
+                        "from --matrices-dir and require 'scanner'/'sequence' columns")
     p.add_argument("--matrices-dir", required=True,
-                   help="step 2's matrices/: <marker>[_combat].parquet, and the SynthSeg "
-                        "tissue matrices probCSF/probWM.parquet, each with its ids_*.txt")
+                   help="step 2's matrices/: <marker>.parquet and the SynthSeg tissue "
+                        "matrices probCSF/probWM.parquet, each with its ids_*.txt")
     p.add_argument("--models-dir", default=None,
                    help="the model store: a .zarr folder (the priors, every "
                         "marker), or a folder with Models_n<MARKER>.zarr in it "
@@ -1879,8 +1881,12 @@ def build_argparser():
                    help="--mode fit: the voxel-index table of the matrices "
                         "(default NM_MASK_2MM_VOXEL_INDEX)")
     p.add_argument("--results-dir", required=True)
-    p.add_argument("--input-matrix", default=None)
-    p.add_argument("--input-ids", default=None)
+    p.add_argument("--input-matrix", default=None,
+                   help="the marker matrix to model, in place of "
+                        "<matrices-dir>/<marker>.parquet; with --combat, step 3's "
+                        "matrices/<marker>_combat.parquet")
+    p.add_argument("--input-ids", default=None,
+                   help="the ids file that goes with --input-matrix")
     p.add_argument("--n-synthesized", default=None,
                    help="integer, or 'full' for PCNtoolkit's default (the whole "
                         "UKB training set). Default: max(n_HC, --n-synth-min).")
@@ -1968,9 +1974,18 @@ def main(argv=None):
 
     if not os.path.exists(input_matrix):
         hint = ""
-        if args.combat and os.path.exists(os.path.join(args.matrices_dir, f"{marker}.parquet")):
-            hint = ("\n  The un-harmonized {m}.parquet IS present -- run "
-                    "bin/nm_3_combat.sh first, or drop --combat.").format(m=marker)
+        if args.combat:
+            hint = (f"\n  Looked for the ComBat output in {os.path.dirname(input_matrix) or '.'}. "
+                    "Pass step 3's output folder with --combat-dir, or run "
+                    "bin/nm_3_combat.sh on this build first.")
+            legacy = os.path.join(args.matrices_dir, f"{marker}_combat.parquet")
+            if os.path.exists(legacy):
+                hint += (f"\n  {legacy} is there, from an older layout that kept the "
+                         "ComBat output in the matrix build: move each <marker>_combat.parquet "
+                         "and ids_<marker>_combat.txt into the ComBat output folder's "
+                         "matrices/, or rerun step 3.")
+            elif os.path.exists(os.path.join(args.matrices_dir, f"{marker}.parquet")):
+                hint += f"\n  The un-harmonized {marker}.parquet is present: drop --combat to model it."
         try:
             require_parquet(input_matrix, "combat" if args.combat else "matrices")
         except FileNotFoundError as e:

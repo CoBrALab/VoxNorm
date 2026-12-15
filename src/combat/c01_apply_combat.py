@@ -1349,7 +1349,6 @@ def main(argv=None):
     output_matrix = os.path.join(args.output_dir, "matrices", f"{marker}_combat.parquet")
     output_ids = os.path.join(args.output_dir, "matrices", f"ids_{marker}_combat.txt")
     qc_dir = os.path.join(args.output_dir, "qc")
-    os.makedirs(os.path.dirname(output_matrix), exist_ok=True)
 
     try:
         require_parquet(input_matrix, "matrices")
@@ -1481,6 +1480,7 @@ def main(argv=None):
 
     Y[np.isnan(Y)] = 0.0
     print(f"[{marker}] Writing {output_matrix}")
+    os.makedirs(os.path.dirname(output_matrix), exist_ok=True)
     write_voxel_matrix(output_matrix, Y, np.float32)
     del Y
     ids_df.to_csv(output_ids, sep="\t", header=False, index=False)

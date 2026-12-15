@@ -28,7 +28,8 @@
 #   --matrices DIR          step 2's output folder; default NM_MATRICES_DIR
 #   --models DIR            apply only, required: the models a fit saved
 #                           (<output-dir>/models of that fit)
-#   --output-dir DIR        default .combat/, beside --matrices
+#   --output-dir DIR        default: beside --matrices, .combat/ for a build
+#                           named .matrices, else <build>_combat/
 #   --priors DIR             fit only; default NM_COMBAT_PRIORS_DIR
 #   --min-per-batch-hc N     fit only; default NM_COMBAT_MIN_PER_BATCH_HC
 #   --eb-iter N               fit only; default NM_COMBAT_EB_ITER
@@ -42,7 +43,8 @@
 # This script never submits jobs, same as nm_2_matrices.sh. Run it inside
 # one allocation and use --jobs to run markers in parallel.
 #
-# Output, under --output-dir (default .combat/, beside --matrices):
+# Output, under --output-dir (default .combat/, beside --matrices; see
+# nm_combat_default_dir in lib_common.sh):
 # models/<marker>.npz under fit, one model per marker;
 # matrices/<marker>_combat.parquet and matching ids_<marker>_combat.txt;
 # qc/ under fit (stats.tsv, stats_by_batch.tsv and four QC PNGs, one row per
@@ -82,7 +84,8 @@ Inputs:
                      every marker in --models under apply)
 
 Outputs:
-  --output-dir DIR   default: .combat/, beside --matrices, e.g. <results>/.combat
+  --output-dir DIR   default: beside --matrices, .combat/ for a build named
+                     .matrices, else <build>_combat/
                      models/<marker>.npz (fit), matrices/<marker>_combat.parquet,
                      matrices/ids_<marker>_combat.txt, qc/ (fit), logs/,
                      demographics_combat.tsv
@@ -109,6 +112,10 @@ while (($#)); do
     --mode) _mode=$2; c1_args+=("$1" "$2"); shift 2 ;;
     --models) _models=$2; c1_args+=("$1" "$2"); shift 2 ;;
     --output-dir) _output=$2; shift 2 ;;
+    --models-out)
+      echo "Error: --models-out was removed; a fit writes its models to <output-dir>/models." >&2
+      echo "  Use --output-dir DIR to choose where all ComBat output goes." >&2
+      exit 1 ;;
     --priors|--min-per-batch-hc|--eb-iter|--eb-tol|--hc-one-per-subject|--jobs)
       c1_args+=("$1" "$2"); shift 2 ;;
     --force) c1_args+=("$1"); shift ;;
@@ -129,7 +136,8 @@ fi
 nm_setup_env
 nm_preflight --stages c01 --quiet || exit 1
 nm_require_matrix_build "${_matrices}" || exit 1
-[[ -z "${_output}" ]] && _output="$(dirname "${_matrices}")/.combat"
+[[ -z "${_output}" ]] && _output=$(nm_combat_default_dir "${_matrices}")
+nm_combat_check_dirs "${_output}" "${_matrices}" || exit 1
 
 # The ComBat priors (fit) and the models (apply) are external assets, not
 # vendored; c01_apply_combat.sh checks the one its mode reads, and that the

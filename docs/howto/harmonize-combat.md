@@ -54,9 +54,15 @@ skipped for the log-Jacobian markers, whose means legitimately cross zero.
 
 ## Output
 
-Step 3 writes everything to one folder, `--output-dir`. By default this is
-`.combat/`, beside `--matrices`: for `results/.matrices`, it is
-`results/.combat/`.
+Step 3 writes everything to one folder, `--output-dir`. By default this
+folder is beside `--matrices`. For `results/.matrices` it is
+`results/.combat/`. For a build with another name, such as
+`results/matrices_v2`, it is `results/matrices_v2_combat/`, so two builds in
+one folder never share their ComBat output.
+
+The folder records which build it came from, in `source.txt`. Step 3 and
+step 4 `--combat` refuse a ComBat folder that another build wrote. Step 3
+also refuses an `--output-dir` that is the matrix build or a parent of it.
 
 ```text
 <results>/.combat/
@@ -66,6 +72,7 @@ Step 3 writes everything to one folder, `--output-dir`. By default this is
 │   └── ids_<marker>_combat.txt        the ids of those rows
 ├── demographics_combat.tsv
 ├── logs/c01_apply_combat_<marker>.log the output of each marker
+├── source.txt                         the matrix build this output came from
 └── qc/                                --mode fit only
     ├── stats.tsv                      one row per marker
     ├── stats_by_batch.tsv             one row per marker and batch

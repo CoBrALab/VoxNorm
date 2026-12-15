@@ -18,7 +18,8 @@
 #                         and take Scanner from the 'batch' column with
 #                         Sequence=UKB.
 #   --combat-dir DIR      step 3's output folder; implies --combat.
-#                         Default .combat/, beside --matrices.
+#                         Default: beside --matrices, .combat/ for a build
+#                         named .matrices, else <build>_combat/.
 #   --mode MODE           extend (default) | fit | apply.
 #                         extend fits this cohort's controls onto the UKB
 #                         prior, SAVES the fitted models, then predicts.
@@ -85,7 +86,8 @@ Inputs:
   --demographics F   id, timepoint, age, sex, hc_adaptation, qc, plus batch (--combat)
                      or scanner and sequence (without)
   --matrices DIR     step 2's output folder (default: NM_MATRICES_DIR)
-  --combat-dir DIR   step 3's output folder, implies --combat (default: .combat/, beside --matrices)
+  --combat-dir DIR   step 3's output folder, implies --combat (default: .combat/ beside
+                     --matrices, or <build>_combat/ for a build not named .matrices)
   --models DIR       extend: default NM_NM_PRIORS_DIR; apply: required; fit: not read
   --marker NAME      repeatable (default: all seven markers)
 
@@ -211,7 +213,10 @@ esac
 for c in "${_chunks[@]}"; do extra_args+=(--chunk "${c}"); done
 
 nm_require_matrix_build "${_matrices}" || exit 1
-[[ -z "${_combat_dir}" ]] && _combat_dir="$(dirname "${_matrices}")/.combat"
+[[ -z "${_combat_dir}" ]] && _combat_dir=$(nm_combat_default_dir "${_matrices}")
+if [[ "${_combat}" == "on" ]]; then
+  nm_combat_check_dirs "${_combat_dir}" "${_matrices}" || exit 1
+fi
 
 for marker in "${_markers[@]}"; do
   echo "=== ${marker} ==="

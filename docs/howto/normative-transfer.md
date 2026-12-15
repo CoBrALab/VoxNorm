@@ -249,8 +249,8 @@ in `qc/normative/clamping_<marker>.png`.
 
 By default the raw matrices `<marker>.parquet` are modelled. Pass `--combat` to
 model the harmonized `<marker>_combat.parquet` instead. Step 4 reads it from
-`.combat/matrices/`, beside `--matrices`; `--combat-dir` names another
-step-3 output folder. That choice changes the
+`matrices/` of step 3's default output folder (`.combat/`, beside
+`--matrices`); `--combat-dir` names another step-3 output folder. That choice changes the
 demographics contract, because it changes what is left to model:
 
 | | input matrix | required columns | how batch is handled |

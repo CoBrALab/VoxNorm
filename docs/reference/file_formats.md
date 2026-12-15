@@ -238,7 +238,8 @@ range per marker (0–1, MD 0–3 × 10⁻³ mm²/s) so subjects compare directl
 | `<subject dir>/maps_deviations/` | step 4 | per-subject z-score volumes |
 
 `<output-dir>` is step 2's output folder. `.combat/` is step 3's
-`--output-dir`; by default it is beside step 2's output folder.
+`--output-dir`; by default it is beside step 2's output folder, and named
+`<build>_combat/` for a build not named `.matrices`.
 
 The column layout of each of these files:
 

@@ -23,8 +23,9 @@ pipeline. The first letter of the key starts every stage id.
 | 3 | `combat` | `c01` | `combat` | `bin/nm_3_combat.sh` | `src/combat/` | none (whole cohort) |
 | 4 | `normative` | `n01`, `n02` | `normative` | `bin/nm_4_normative.sh` | `src/normative/` | `maps_deviations/` |
 
-Step 3 writes all its output, QC included, to its own folder, `.combat/`
-beside step 2's output folder; its QC is in `.combat/qc/`. Step 4 writes its
+Step 3 writes all its output, QC included, to its own folder beside step
+2's output folder: `.combat/` for `.matrices`, `<build>_combat/` for a build
+with another name. Its QC is in `qc/` of that folder. Step 4 writes its
 QC to `nm_results/qc/normative/`.
 
 The subcommand is the container's name for the entry point
