@@ -620,11 +620,16 @@ def run_fit_apply_case():
         fit_dir = _write_build(fit_root, d, ids, list(range(n)))
         demo_fit = os.path.join(tmp, "demo_fit.tsv")
         _write_demographics(demo_fit, d, ids, range(n))
-        models = os.path.join(tmp, "models")
+        fit_out = os.path.join(tmp, "fit_combat")
+        models = os.path.join(fit_out, "models")
         combat.main(["--mode", "fit", "--marker", "FA", "--matrices-dir", fit_dir,
+                     "--output-dir", fit_out,
                      "--priors-dir", priors, "--demographics", demo_fit,
                      "--models-out", models, "--min-per-batch-hc", "5"])
-        fitted = read_voxel_parquet(os.path.join(fit_dir, "FA_combat.parquet"), dtype=np.float32)
+        fitted = read_voxel_parquet(os.path.join(fit_out, "matrices", "FA_combat.parquet"),
+                                    dtype=np.float32)
+        check("fit wrote its QC data under the output folder",
+              os.path.isfile(os.path.join(fit_out, "qc", ".markers", "stats_FA.tsv")))
         check("fit wrote the model", os.path.isfile(os.path.join(models, "FA.npz")))
 
         model = combat.load_model(os.path.join(models, "FA.npz"), "FA")
@@ -640,9 +645,12 @@ def run_fit_apply_case():
         # 1. The same scans
         same_root = os.path.join(tmp, "same")
         same_dir = _write_build(same_root, d, ids, list(range(n)))
+        same_out = os.path.join(tmp, "same_combat")
         combat.main(["--mode", "apply", "--marker", "FA", "--matrices-dir", same_dir,
+                     "--output-dir", same_out,
                      "--demographics", demo_fit, "--models", models])
-        got = read_voxel_parquet(os.path.join(same_dir, "FA_combat.parquet"), dtype=np.float32)
+        got = read_voxel_parquet(os.path.join(same_out, "matrices", "FA_combat.parquet"),
+                                 dtype=np.float32)
         check("apply on the fit's scans gives the fit's output exactly",
               np.array_equal(got, fitted),
               f"max abs diff {np.nanmax(np.abs(got - fitted)):.3e}")
@@ -660,17 +668,21 @@ def run_fit_apply_case():
         demo_sub = os.path.join(tmp, "demo_sub.tsv")
         _write_demographics(demo_sub, d2, ids2, keep + [new], adaptation=False)
         out = io.StringIO()
+        sub_out = os.path.join(tmp, "subset_combat")
         with contextlib.redirect_stdout(out):
             combat.main(["--mode", "apply", "--marker", "FA", "--matrices-dir", sub_dir,
+                         "--output-dir", sub_out,
                          "--demographics", demo_sub, "--models", models])
-        got = read_voxel_parquet(os.path.join(sub_dir, "FA_combat.parquet"), dtype=np.float32)
-        got_ids = pd.read_csv(os.path.join(sub_dir, "ids_FA_combat.txt"), sep="\t", header=None)
+        got = read_voxel_parquet(os.path.join(sub_out, "matrices", "FA_combat.parquet"),
+                                 dtype=np.float32)
+        got_ids = pd.read_csv(os.path.join(sub_out, "matrices", "ids_FA_combat.txt"),
+                              sep="\t", header=None)
         check("a batch the model does not know is left out",
               list(got_ids[0]) == [ids[i][0] for i in keep], str(list(got_ids[0])))
         check("each scan is corrected as in the fit (no hc_adaptation/qc columns needed)",
               np.array_equal(got, fitted[keep]))
         check("apply writes no QC data",
-              not os.path.exists(os.path.join(sub_root, "qc", "combat")))
+              not os.path.exists(os.path.join(sub_out, "qc")))
         check("the summary reports the batch left out",
               "1 from batches the models do not know (D)" in out.getvalue(), out.getvalue())
 

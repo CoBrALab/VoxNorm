@@ -99,15 +99,17 @@ in [File formats](reference/file_formats.md#demographics-table).
 voxnorm combat --demographics demographics.tsv --matrices results/.matrices
 ```
 
-Uses ComBat-Predict to harmonize supplied images to UK Biobank priors. Writes `results/.matrices/matrices/<marker>_combat.parquet` for each marker, a QC
-tables and four QC images (one row per marker) under `results/.matrices/qc/combat/`,
-and `results/.matrices/demographics_combat.tsv` (your table with `batch`
+Uses ComBat-Predict to harmonize supplied images to UK Biobank priors.
+Writes everything to `results/.combat/`: the harmonized
+`matrices/<marker>_combat.parquet` for each marker, the model of each marker
+in `models/`, QC tables and four QC images (one row per marker) in `qc/`,
+the logs in `logs/`, and `demographics_combat.tsv` (your table with `batch`
 collapsed to one level).
 
 ## 7. Score against the normative models (optional)
 
 ```bash
-voxnorm normative --demographics results/.matrices/demographics_combat.tsv \
+voxnorm normative --demographics results/.combat/demographics_combat.tsv \
   --mode extend --combat --matrices results/.matrices --results nm_results/
 ```
 

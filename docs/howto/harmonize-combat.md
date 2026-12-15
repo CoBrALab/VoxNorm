@@ -48,35 +48,44 @@ Before harmonizing, each matrix's column means are compared against the
 prior's `grand_mean`. If the median ratio falls outside [0.1, 10], a warning
 is printed and the run continues; the most likely cause is a ×1000 scale
 mismatch from the denoising rescale, or the wrong matrix/prior pairing. The
-result lands in `qc/combat/stats.tsv` as `scale_check` (`ok`, `warn`,
+result lands in `.combat/qc/stats.tsv` as `scale_check` (`ok`, `warn`,
 `skipped_signed`, `skipped_no_data`) and `scale_ratio_median`. The check is
 skipped for the log-Jacobian markers, whose means legitimately cross zero.
 
 ## Output
 
-Written under `--matrices`, step 2's output folder:
+Step 3 writes everything to one folder, `--output-dir`. By default this
+folder is beside `--matrices`. For `results/.matrices` it is
+`results/.combat/`. For a build with another name, such as
+`results/matrices_v2`, it is `results/matrices_v2_combat/`, so two builds in
+one folder never share their ComBat output.
+
+The folder records which build it came from, in `source.txt`. Step 3 and
+step 4 `--combat` refuse a ComBat folder that another build wrote. Step 3
+also refuses an `--output-dir` that is the matrix build or a parent of it.
 
 ```text
-<--matrices>/
-├── combat_models/<marker>.npz             the model of each marker (--models-out)
+<results>/.combat/
+├── models/<marker>.npz                the model of each marker (--mode fit only)
 ├── matrices/
-│   ├── <marker>_combat.parquet            harmonized matrix, one row per scan kept
-│   └── ids_<marker>_combat.txt            the ids of those rows
+│   ├── <marker>_combat.parquet        harmonized matrix, one row per scan kept
+│   └── ids_<marker>_combat.txt        the ids of those rows
 ├── demographics_combat.tsv
-├── logs/c01_apply_combat_<marker>.log     the output of each marker
-└── qc/combat/                    --mode fit only
-    ├── stats.tsv                 one row per marker
-    ├── stats_by_batch.tsv        one row per marker and batch
-    ├── skipped_voxels.png        voxels not corrected, and why
-    ├── prepost_by_batch.png      per-subject means by batch, before and after, HC vs non-HC
-    ├── age_prepost.png           the same means against age, coloured by batch
-    ├── batch_var_reduction.png   per-voxel between-batch HC variance, before vs after
-    └── .markers/                 each marker's QC data
+├── logs/c01_apply_combat_<marker>.log the output of each marker
+├── source.txt                         the matrix build this output came from
+└── qc/                                --mode fit only
+    ├── stats.tsv                      one row per marker
+    ├── stats_by_batch.tsv             one row per marker and batch
+    ├── skipped_voxels.png             voxels not corrected, and why
+    ├── prepost_by_batch.png           per-subject means by batch, before and after, HC vs non-HC
+    ├── age_prepost.png                the same means against age, coloured by batch
+    ├── batch_var_reduction.png        per-voxel between-batch HC variance, before vs after
+    └── .markers/                      each marker's QC data
 ```
 
 `demographics_combat.tsv` is written once per run: your
 input table with `batch` collapsed to a single level (`combat_ukb`), for use
-as the `--combat` input to step 4. Your original file is never modified.
+as the demographics table of step 4 with `--combat`. Your original file is never modified.
 
 Each image has one row per marker. After all markers, the step rebuilds the
 tables and images from `.markers/`, so they also show markers harmonized in
@@ -107,8 +116,8 @@ rebuild it. The script never submits jobs itself.
 
 ## Harmonize new scans with saved models
 
-Every run saves the model of each marker in `<--matrices>/combat_models/`
-(`--models-out` to put it elsewhere). To harmonize scans that arrive later,
+Every fit saves the model of each marker in `.combat/models/`. To harmonize
+scans that arrive later,
 or another cohort scanned on the same scanners and protocols, apply those
 models instead of fitting again:
 
@@ -120,15 +129,15 @@ models instead of fitting again:
 
    ```bash
    voxnorm combat --mode apply --demographics new_demographics.tsv \
-     --matrices new/.matrices --models .matrices/combat_models
+     --matrices new/.matrices --models results/.combat/models
    ```
 
-The output is the harmonized matrices and `demographics_combat.tsv`, under
-the new `--matrices`. Each scan is corrected exactly as it would have been
+The output is the harmonized matrices and `demographics_combat.tsv`, in
+`new/.combat/`. Each scan is corrected exactly as it would have been
 in the fit: applying the models to the scans they were fit on gives the
 same matrix.
 
-`--mode apply` estimates nothing, so it writes no `qc/combat/`. It removes
+`--mode apply` estimates nothing, so it writes no `qc/`. It removes
 the QC data of the markers it harmonizes, if an earlier fit left some in the
 same folder, because that data describes the matrix just replaced. The
 terminal shows a summary for each marker: scans harmonized, scans per batch,

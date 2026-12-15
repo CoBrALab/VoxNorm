@@ -66,15 +66,23 @@ Repeatable. Default: `FA MD ICVF ISOVF OD jacobians_abs jacobians_rel`.
 ```
 
 ```{option} --combat
-Model `<marker>_combat.parquet` instead of `<marker>.parquet`. Every row is assigned
+Model `<marker>_combat.parquet`, in the `matrices/` folder of
+`--combat-dir`, instead of `<marker>.parquet`. Every row is assigned
 `Scanner = Other` and `Sequence = UKB`, a single new level for the extension
 to absorb; the `batch` column must exist but its values are not used.
+```
+
+```{option} --combat-dir DIR
+Step 3's output folder (its `--output-dir`). Implies `--combat`. Default:
+step 3's default for `--matrices`: `.combat/` beside a build named
+`.matrices`, else `<build>_combat/`. The step refuses a folder that step 3
+wrote for another build.
 ```
 
 ```{option} --matrices DIR
 Step 2's output folder (its `--output-dir`, default
 `<results_root>/.matrices`). Its `matrices/` holds the marker matrix
-(`<marker>.parquet`, or `<marker>_combat.parquet` with `--combat`) and
+(`<marker>.parquet`; see `--combat` for the harmonized one) and
 `probCSF.parquet` and `probWM.parquet`, the SynthSeg tissue probabilities the
 models use as covariates. Its `qc/qc_summary.tsv` and
 `manifest_completeness.tsv` decide which scans are incomplete. A folder with
@@ -295,7 +303,7 @@ the end of the log on a failure.
 Fit the extension, save it, and write volumes:
 
 ```bash
-voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .combat/demographics_combat.tsv --combat \
   --mode extend --matrices .matrices \
   --results nm_results/ --marker MD --n-jobs 32
 ```
@@ -303,7 +311,7 @@ voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
 Re-score the same cohort against what that run fitted, without refitting:
 
 ```bash
-voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .combat/demographics_combat.tsv --combat \
   --matrices .matrices \
   --results nm_results_reapplied/ \
   --mode apply --models nm_results/extended_models \
@@ -315,7 +323,7 @@ container keeps them; on a native install, give the path to your copy of the
 priors store:
 
 ```bash
-voxnorm normative --demographics .matrices/demographics_combat.tsv --combat \
+voxnorm normative --demographics .combat/demographics_combat.tsv --combat \
   --matrices .matrices \
   --results nm_results_ukb/ \
   --mode apply --models /opt/nm_priors/models_v03.zarr --marker MD --n-jobs 32

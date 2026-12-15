@@ -323,6 +323,50 @@ nm_require_matrix_build() {
   return 1
 }
 
+# --- ComBat output folder (step 3) -------------------------------------------
+#
+# nm_combat_default_dir <matrices>: the default ComBat output folder of a
+# matrix build, beside it. The default build name, .matrices, gives .combat;
+# any other name X gives X_combat, so two builds in one folder never share
+# their ComBat output.
+nm_combat_default_dir() {
+  local m=${1%/} parent base
+  parent=$(dirname -- "${m}") base=$(basename -- "${m}")
+  if [[ "${base}" == ".matrices" ]]; then
+    printf '%s/.combat\n' "${parent}"
+  else
+    printf '%s/%s_combat\n' "${parent}" "${base}"
+  fi
+}
+
+# nm_combat_check_dirs <combat dir> <matrices>: refuse a ComBat output folder
+# that is the matrix build itself or one of its parent folders (the ComBat QC
+# cleanup would then delete files step 2 wrote), and one that a run on
+# another build wrote (its source.txt names that build).
+nm_combat_check_dirs() {
+  local out m src
+  out=$(realpath -m -- "$1") m=$(realpath -m -- "$2")
+  if [[ "${m}" == "${out}" || "${m}" == "${out}/"* ]]; then
+    echo "Error: the ComBat output folder $(nm_rel "$1") is the matrix build $(nm_rel "$2") or a parent of it." >&2
+    echo "  Use the default ($(nm_rel "$(nm_combat_default_dir "$2")")) or another --output-dir." >&2
+    return 1
+  fi
+  [[ -f "$1/source.txt" ]] || return 0
+  src=$(<"$1/source.txt")
+  [[ "${src}" == "${m}" ]] && return 0
+  echo "Error: $(nm_rel "$1") holds ComBat output for another matrix build:" >&2
+  echo "  $(nm_rel "${src}"), not $(nm_rel "$2")." >&2
+  echo "  Pass the matching --matrices, or another ComBat output folder." >&2
+  return 1
+}
+
+# nm_combat_record_source <combat dir> <matrices>: note which build the
+# folder's output comes from, for nm_combat_check_dirs.
+nm_combat_record_source() {
+  mkdir -p "$1"
+  realpath -m -- "$2" >"$1/source.txt"
+}
+
 # --- Console vs. log -------------------------------------------------------
 #
 # The terminal (or SLURM's --output/--error files) shows only the pipeline's

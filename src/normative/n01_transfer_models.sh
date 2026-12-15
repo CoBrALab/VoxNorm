@@ -13,9 +13,13 @@
 #   --marker NAME         repeatable; default: every marker in
 #                         NM_MARKER_NAMES + NM_DBM_MARKERS
 #                         (FA MD ICVF ISOVF OD jacobians_abs jacobians_rel).
-#   --combat              read <marker>_combat.parquet instead of
-#                         <marker>.parquet, and take Scanner from the
-#                         'batch' column with Sequence=UKB.
+#   --combat              read <marker>_combat.parquet from
+#                         <combat-dir>/matrices instead of <marker>.parquet,
+#                         and take Scanner from the 'batch' column with
+#                         Sequence=UKB.
+#   --combat-dir DIR      step 3's output folder; implies --combat.
+#                         Default: beside --matrices, .combat/ for a build
+#                         named .matrices, else <build>_combat/.
 #   --mode MODE           extend (default) | fit | apply.
 #                         extend fits this cohort's controls onto the UKB
 #                         prior, SAVES the fitted models, then predicts.
@@ -82,6 +86,8 @@ Inputs:
   --demographics F   id, timepoint, age, sex, hc_adaptation, qc, plus batch (--combat)
                      or scanner and sequence (without)
   --matrices DIR     step 2's output folder (default: NM_MATRICES_DIR)
+  --combat-dir DIR   step 3's output folder, implies --combat (default: .combat/ beside
+                     --matrices, or <build>_combat/ for a build not named .matrices)
   --models DIR       extend: default NM_NM_PRIORS_DIR; apply: required; fit: not read
   --marker NAME      repeatable (default: all seven markers)
 
@@ -111,7 +117,7 @@ _demographics="" _matrices="${NM_MATRICES_DIR}"
 # after --models. Resolved once the loop is done.
 _models="" _results="${NM_NM_RESULTS_DIR}"
 _mode="extend" _models_out="${NM_NM_EXTENDED_DIR:-}"
-_min_hc="${NM_NM_MIN_HC}" _min_level_hc="${NM_NM_MIN_LEVEL_HC}" _n_synth="" _combat="off" _cv=""
+_min_hc="${NM_NM_MIN_HC}" _min_level_hc="${NM_NM_MIN_LEVEL_HC}" _n_synth="" _combat="off" _combat_dir="" _cv=""
 _force="off" _hc_one_per_subject="" _n_jobs=""
 _markers=() _chunks=()
 
@@ -120,6 +126,7 @@ while (($#)); do
     --demographics) _demographics=$2; shift 2 ;;
     --marker) _markers+=("$2"); shift 2 ;;
     --combat) _combat="on"; shift ;;
+    --combat-dir) _combat="on"; _combat_dir=$2; shift 2 ;;
     --mode) _mode=$2; shift 2 ;;
     --matrices) _matrices=$2; shift 2 ;;
     --models) _models=$2; shift 2 ;;
@@ -206,9 +213,18 @@ esac
 for c in "${_chunks[@]}"; do extra_args+=(--chunk "${c}"); done
 
 nm_require_matrix_build "${_matrices}" || exit 1
+[[ -z "${_combat_dir}" ]] && _combat_dir=$(nm_combat_default_dir "${_matrices}")
+if [[ "${_combat}" == "on" ]]; then
+  nm_combat_check_dirs "${_combat_dir}" "${_matrices}" || exit 1
+fi
 
 for marker in "${_markers[@]}"; do
   echo "=== ${marker} ==="
+  input_args=()
+  if [[ "${_combat}" == "on" ]]; then
+    input_args=(--input-matrix "${_combat_dir}/matrices/${marker}_combat.parquet"
+      --input-ids "${_combat_dir}/matrices/ids_${marker}_combat.txt")
+  fi
   # n01 runs in parallel with processes (--n-jobs), each on one thread.
   # OpenBLAS and OpenMP still start a pool of OMP_NUM_THREADS (NM_NTHREADS)
   # idle threads in every worker when they load, so n_jobs x NM_NTHREADS
@@ -225,5 +241,5 @@ for marker in "${_markers[@]}"; do
     --chunk-size "${NM_NM_CHUNK_SIZE}" \
     --seed "${NM_NM_SEED}" \
     --n-synth-min "${NM_NM_N_SYNTH_MIN}" \
-    "${extra_args[@]}"
+    "${input_args[@]}" "${extra_args[@]}"
 done

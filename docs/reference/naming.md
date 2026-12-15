@@ -23,9 +23,10 @@ pipeline. The first letter of the key starts every stage id.
 | 3 | `combat` | `c01` | `combat` | `bin/nm_3_combat.sh` | `src/combat/` | none (whole cohort) |
 | 4 | `normative` | `n01`, `n02` | `normative` | `bin/nm_4_normative.sh` | `src/normative/` | `maps_deviations/` |
 
-Steps 3 and 4 write their QC to `qc/<key>/` under their own output
-folder: `<step-2 output>/qc/combat/` (next to step 2's own `qc/` report)
-and `nm_results/qc/normative/`.
+Step 3 writes all its output, QC included, to its own folder beside step
+2's output folder: `.combat/` for `.matrices`, `<build>_combat/` for a build
+with another name. Its QC is in `qc/` of that folder. Step 4 writes its
+QC to `nm_results/qc/normative/`.
 
 The subcommand is the container's name for the entry point
 (`voxnorm <subcommand>`). Helper entry points have no step number:

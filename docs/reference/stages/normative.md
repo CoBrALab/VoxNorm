@@ -8,9 +8,9 @@ point's flag names (`--matrices` is step 2's output folder, `--models`,
 `matrices/`), `--models-dir`,
 `--results-dir` and the explicit per-file paths.
 
-```{describe} n01_transfer_models.sh --demographics PATH [--marker NAME ...] [--combat] [--mode MODE] [--matrices DIR] [--models DIR] [--models-out DIR] [--results DIR] [--n-synthesized N|full] [--cv [K]] [--chunk N ...] [--min-hc N] [--min-level-hc N] [--hc-one-per-subject youngest|oldest] [--n-jobs N] [--force]
+```{describe} n01_transfer_models.sh --demographics PATH [--marker NAME ...] [--combat] [--combat-dir DIR] [--mode MODE] [--matrices DIR] [--models DIR] [--models-out DIR] [--results DIR] [--n-synthesized N|full] [--cv [K]] [--chunk N ...] [--min-hc N] [--min-level-hc N] [--hc-one-per-subject youngest|oldest] [--n-jobs N] [--force]
 
-:Requires: step-2 matrices (`<marker>.parquet` or `<marker>_combat.parquet`; `probCSF.parquet`, `probWM.parquet`, all in `matrices/`); the model store to score against (not under `--mode fit`)
+:Requires: step-2 matrices (`<marker>.parquet`, `probCSF.parquet`, `probWM.parquet`, all in `matrices/`), or with `--combat` step 3's `<marker>_combat.parquet` in `<combat-dir>/matrices/`; the model store to score against (not under `--mode fit`)
 :Tools: the normative-modelling Python environment ({envvar}`NM_NM_VENV`)
 :Writes: `<results>/z_mat/{zscore,csf_outside_range,wm_outside_range}_<marker>.parquet`, `zscoreCV_<marker>.parquet` and `zscoreOOF_<marker>.parquet` under `--cv`, `z_mat/ids_<marker>.txt`, `z_mat/scans_<marker>.tsv`, `models_metrics/metrics_<marker>.tsv` and `qc/normative/stats_<marker>.tsv` (not under `--mode apply`), and under `--mode extend` and `--mode fit` the fitted models as `<models-out>/Models_n<MARKER>.zarr` and `levels_<MARKER>.json`
 :QC checks: none
@@ -105,9 +105,16 @@ Required. Contract depends on `--combat`; see
 ```
 
 ```{option} --combat
-Read `<marker>_combat.parquet`; assign every row `Scanner = Other`,
-`Sequence = UKB`. Without it, read `<marker>.parquet` and require `scanner` and
-`sequence` columns, used as given.
+Read `<marker>_combat.parquet` from `<combat-dir>/matrices/`; assign every
+row `Scanner = Other`, `Sequence = UKB`. Without it, read `<marker>.parquet`
+and require `scanner` and `sequence` columns, used as given.
+```
+
+```{option} --combat-dir DIR
+Step 3's output folder. Implies `--combat`. Default: `.combat/` beside
+`--matrices` for a build named `.matrices`, else `<build>_combat/`. A folder
+whose `source.txt` names another build is refused. The wrapper gives the worker `--input-matrix` and
+`--input-ids` in this folder's `matrices/`.
 ```
 
 ```{option} --mode fit|extend|apply
