@@ -357,7 +357,7 @@ run_stage() {
 }
 
 run_stage a01 "T1: SynthStrip, N4, denoise, SynthSeg, normalize" \
-  "${NM_SRC_DIR}/anat/a01_preprocess_t1.sh" "${_t1}" "${outdir}"
+  "${NM_SRC_DIR}/anat/a01_preprocess_t1.sh" "${_t1}" "${outdir}" "${_force}"
 
 if [[ "${_t1_only}" == "on" ]]; then
   echo "Stage a02. Skipping FA (--t1-only)"

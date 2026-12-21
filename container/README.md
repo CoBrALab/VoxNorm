@@ -107,7 +107,7 @@ Both layers have a `%test` section, and a failed test fails the build:
   environments import their packages; `node` imports the Synb0-DisCo port and
   ONNX Runtime.
 - thin: `nm_preflight.sh --all`, which also checks every template file, and
-  `d02_synb0.mjs --check`: every model file matches its pinned SHA-256 and
+  `d02_estimate_fieldmap.mjs --check`: every model file matches its pinned SHA-256 and
   ONNX Runtime opens one fold.
 
 ## Differences from a host install

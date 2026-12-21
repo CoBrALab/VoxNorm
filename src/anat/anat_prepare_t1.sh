@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# t1_prepare.sh — the first four steps of the T1 preprocessing, shared by
+# anat_prepare_t1.sh — the first four steps of the T1 preprocessing, shared by
 # a01 (step 1) and d02's synb0 route (step 0):
 #
 #   1. reorient to the standard (MNI-like) axis order   fslreorient2std
@@ -7,7 +7,8 @@
 #   3. bias field correction inside the mask             N4BiasFieldCorrection
 #   4. denoise                                           DenoiseImage -n Rician
 #
-# Usage: t1_prepare.sh <input_t1.nii[.gz]> <tp_root>
+# Usage: anat_prepare_t1.sh <input_t1.nii[.gz]> <tp_root> [on|off]
+#   on (the caller's --force): run the four steps even if the stamp matches
 #
 # Outputs, in <tp_root>/anat/t1/:
 #   t1_reorient.nii.gz       input in standard axis order (float)
@@ -18,8 +19,8 @@
 #
 # Whichever step runs first writes the files; the other reuses them when the
 # stamp matches its input and the settings below. Any other input, or a
-# change to the settings, runs the four steps again. Delete the stamp to
-# force a rerun.
+# change to the settings, runs the four steps again, as does the caller's
+# --force.
 
 set -uo pipefail
 set -eE -o functrace
@@ -32,7 +33,10 @@ nm_install_failure_trap
 
 t1=$1
 outdir=$2
-nm_subject_paths "${outdir}" --create anat
+force=${3:-off}
+# Only anat/t1/: step 0 runs this too, and leaves the rest of anat/ to step 1.
+nm_subject_paths "${outdir}"
+mkdir -p "${NM_D_T1}"
 
 nm_setup_env
 nthreads=$(nm_nthreads)
@@ -44,7 +48,7 @@ stamp="${NM_D_T1}/t1_prepare.stamp"
 want=$(printf '%s\n%s\n' "$(sha256sum -- "${t1}" | cut -d' ' -f1)" "${settings}")
 
 outputs=(t1_reorient t1_mask_nocsf t1_n4 t1_n4_denoise)
-if [[ -f "${stamp}" && "$(cat "${stamp}")" == "${want}" ]]; then
+if [[ "${force}" != on && -f "${stamp}" && "$(cat "${stamp}")" == "${want}" ]]; then
   reuse=yes
   for f in "${outputs[@]}"; do
     [[ -f "${NM_D_T1}/${f}.nii.gz" ]] || reuse=no

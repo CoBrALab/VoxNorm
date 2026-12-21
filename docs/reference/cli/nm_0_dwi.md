@@ -119,7 +119,7 @@ disagrees with `--pe-dir`/`--pe-dir-rev`.
 ```{option} --t1 <path>
 A T1-weighted image, `.nii` or `.nii.gz`. Mandatory on the `synb0`
 route; ignored on the `topup` route. Step 0 prepares it as step 1 does
-(`anat/t1/`, `t1_prepare.sh`), and step 1 reuses those files when it gets the
+(`anat/t1/`, `anat_prepare_t1.sh`), and step 1 reuses those files when it gets the
 same T1.
 ```
 
@@ -170,6 +170,8 @@ if set, else the CPU count allocated by the scheduler if any, else all CPUs.
 ```{option} --force
 Reprocess every stage from scratch, and accept an input file that differs
 from the one an earlier run recorded in `logs/inputs.tsv`.
+Also reruns the `synb0` route's T1 preparation
+(`anat/t1/`) instead of reusing it.
 ```
 
 ```{option} -h, --help

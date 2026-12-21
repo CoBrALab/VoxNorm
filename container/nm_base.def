@@ -229,7 +229,7 @@ Stage: final
     greedy -version >/dev/null
     N4BiasFieldCorrection --version >/dev/null
     # The Synb0-DisCo port: node runs, the port and ONNX Runtime import.
-    # (The thin layer checks the model files with d02_synb0.mjs --check.)
+    # (The thin layer checks the model files with d02_estimate_fieldmap.mjs --check.)
     node -e "Promise.all([import(\"/opt/synb0/sdc/src/synb0/pipeline.js\"), import(\"/opt/synb0/sdc/node_modules/onnxruntime-node/dist/index.js\")]).then(() => console.log(\"node\", process.version, \"and the Synb0-DisCo port load\"))" \
       || { echo "FATAL: the Synb0-DisCo port does not load"; exit 1; }
     test -f /opt/synb0/models/fold5.onnx || { echo "FATAL: Synb0-DisCo models missing"; exit 1; }

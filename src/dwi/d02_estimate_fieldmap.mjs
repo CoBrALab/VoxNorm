@@ -1,29 +1,29 @@
-// d02_synb0.mjs — Synb0-DisCo's field for one b0, with Neurodesk's port
+// d02_estimate_fieldmap.mjs — Synb0-DisCo's field for one b0, with Neurodesk's port
 // (@neurodesk/sdc, src/synb0/). Called by d02_estimate_fieldmap.sh on the
 // synb0 route.
 //
-// Usage: node d02_synb0.mjs <b0.nii.gz> <t1.nii.gz> <pe_vector> <readout_s> <threads> <out_dir>
-//        node d02_synb0.mjs --check     (the port and its models load)
+// Usage: node d02_estimate_fieldmap.mjs <b0.nii.gz> <t1.nii.gz> <pe_vector> <readout_s> <threads> <out_dir>
+//        node d02_estimate_fieldmap.mjs --check     (the port and its models load)
 //
 //   <b0>       one b0 volume of the series (d01's b0_main)
-//   <t1>       the T1, already N4-corrected and denoised (t1_prepare.sh's
+//   <t1>       the T1, already N4-corrected and denoised (anat_prepare_t1.sh's
 //              t1_n4_denoise): the port's own N4 is skipped, and MindGrab
 //              makes its brain mask
 //   <pe_vector> acqparams.txt row 1's phase-encoding vector, e.g. "0 -1 0"
 //   <readout>  total readout time in seconds, the value of acqparams.txt row 1
-//
-// eddy reads that vector along FSL's axes, which count x from the other end
-// when the b0's affine has a positive determinant. The port reads its
-// direction along the voxel axes. So the direction given to the port is the
-// vector on the voxel axes (x reversed for such an affine), and eddy then
-// applies the field the way the port estimated it.
-//   <threads>  ONNX Runtime threads (the port caps them at 8)
+//   <threads>  threads for ONNX Runtime and MindGrab, used as given
 //   <out_dir>  an existing folder; gets
 //                field_hz.nii.gz       the field in Hz, on the b0's grid
 //                synb0_b0.nii.gz       the synthetic undistorted b0
 //                b0_corrected.nii.gz   the b0 unwarped with the field
 //                t1_mask_mindgrab.nii.gz  the T1 brain mask the port used
 //                synb0.json            registration check and provenance
+//
+// eddy reads the phase-encoding vector along FSL's axes, which count x from
+// the other end when the b0's affine has a positive determinant. The port
+// reads its direction along the voxel axes. So the direction given to the
+// port is the vector on the voxel axes (x reversed for such an affine), and
+// eddy then applies the field the way the port estimated it.
 //
 // NM_SYNB0_DIR holds the port (sdc/, a pnpm deploy of @neurodesk/sdc) and
 // its model files (models/), as container/build.sh assembles them. The model
@@ -59,8 +59,8 @@ if (process.argv[2] === '--check') {
 
 const [b0Path, t1Path, peVector, readoutText, threadsText, outDir] = process.argv.slice(2);
 if (!outDir) {
-  console.error('Usage: node d02_synb0.mjs <b0> <t1> <pe_vector> <readout_s> <threads> <out_dir>');
-  console.error('       node d02_synb0.mjs --check');
+  console.error('Usage: node d02_estimate_fieldmap.mjs <b0> <t1> <pe_vector> <readout_s> <threads> <out_dir>');
+  console.error('       node d02_estimate_fieldmap.mjs --check');
   process.exit(2);
 }
 const readout = Number(readoutText);
@@ -114,7 +114,7 @@ const result = await correctSynb0({
   phaseEncodingDirection: pe,
   totalReadoutTime: readout,
   assets,
-  // The T1 is already N4-corrected (t1_prepare.sh): skip the port's N4.
+  // The T1 is already N4-corrected (anat_prepare_t1.sh): skip the port's N4.
   runtime: { ...runtime, n4T1: async (image) => image },
   onProgress,
 });

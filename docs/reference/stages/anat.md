@@ -28,9 +28,10 @@ In order:
 3. N4 bias-field correction inside the mask.
 4. Denoise with `DenoiseImage -n Rician`.
 
-   Steps 1 to 4 are `t1_prepare.sh`, which step 0 also runs on the `synb0`
+   Steps 1 to 4 are `anat_prepare_t1.sh`, which step 0 also runs on the `synb0`
    route. When `anat/t1/t1_prepare.stamp` matches this T1 and the four steps'
-   settings, a01 reuses their files instead of running them again.
+   settings, a01 reuses their files instead of running them again, unless
+   step 1 runs with `--force`.
 5. SynthSeg on the N4-corrected, denoised T1, run as for the UKB priors:
    `--post --vol --qc`, no `--robust` or `--parc`. The posteriors are summed
    into GM, WM and CSF probabilities. CSF includes the ventricles. WM

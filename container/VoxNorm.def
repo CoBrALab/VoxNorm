@@ -69,7 +69,7 @@ From: nm_base.sif
     unset PERL5LIB PYTHONPATH
     /opt/VoxNorm/bin/nm_preflight.sh --all
     # The Synb0-DisCo port and its pinned model files (d02, synb0 route).
-    node /opt/VoxNorm/src/dwi/d02_synb0.mjs --check
+    node /opt/VoxNorm/src/dwi/d02_estimate_fieldmap.mjs --check
     /opt/venvs/pipeline/bin/python -I -c "import pcntoolkit, nibabel; print(\"pcntoolkit\", pcntoolkit.__version__)"
     # A broken numpy in a user site folder must not reach FSL'"'"'s Python.
     fake=$(mktemp -d); mkdir -p "${fake}/.local/lib/python3.11/site-packages/numpy"

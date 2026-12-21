@@ -34,11 +34,9 @@ slurm-*.out
 joblist*
 .cache/
 
-# --- Container images & non-redistributable assets ---
-# external/README_SYNB0.md IS tracked: it documents setup the user must do.
+# --- Container images ---
 *.sif
 *.simg
-external/freesurfer_license.txt
 
 # --- Python bytecode ---
 __pycache__/

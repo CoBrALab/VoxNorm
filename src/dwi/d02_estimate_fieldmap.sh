@@ -6,22 +6,24 @@
 # it — so nm_0_dwi.sh only falls back to Synb0-DisCo when no reverse
 # acquisition exists.
 #
-# Usage: d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>]
+# Usage: d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>] [on|off]
 #
 # <t1> is required when and only when route == synb0, and may be .nii or
-# .nii.gz. Requires d01_prepare_dwi.sh to have run against the same <tp_root>.
+# .nii.gz. on (step 0's --force) reruns the T1 preparation even if it could
+# be reused. Requires d01_prepare_dwi.sh to have run against the same <tp_root>.
 #
 # Outputs (written into dwi/topup/, per src/lib/lib_paths.sh):
 #   topup route:
 #     topup_fieldcoef.nii.gz, topup_movpar.txt   topup's field (eddy --topup)
 #     b0_all_topup.nii.gz                        the b0 pair, corrected
-#   synb0 route (Neurodesk's port of Synb0-DisCo, d02_synb0.mjs):
+#   synb0 route (Neurodesk's port of Synb0-DisCo, d02_estimate_fieldmap.mjs):
 #     field_hz.nii.gz        the field in Hz on the b0's grid (eddy --field)
 #     synb0_b0.nii.gz        the synthetic undistorted b0
 #     b0_all_topup.nii.gz    b0_main, corrected with the field
 #     synb0.json             registration check and provenance
+#     t1_mask_mindgrab.nii.gz  the port's T1 brain mask (MindGrab)
 #     qc/dwi/field.png       b0 before and after, synthetic b0, field
-#     and, in anat/t1/, the T1 preparation it shares with a01 (t1_prepare.sh)
+#     and, in anat/t1/, the T1 preparation it shares with a01 (anat_prepare_t1.sh)
 #   both:
 #     b0_all_topup_avg.nii.gz
 #     b0_all_topup_avg_brain.nii.gz, b0_all_topup_avg_brain_mask.nii.gz
@@ -40,6 +42,7 @@ outdir=$1
 route=$2
 nthreads=$3
 t1=${4:-}
+force=${5:-off}
 nm_subject_paths "${outdir}" --create dwi
 topupdir="${NM_D_TOPUP}"
 
@@ -65,7 +68,8 @@ case "${route}" in
       --iout="${topupdir}/b0_all_topup" \
       --nthr="${nthreads}" \
       --verbose
-    rm -f "${topupdir}/field_hz.nii.gz" "${topupdir}/synb0_b0.nii.gz" "${topupdir}/synb0.json"
+    rm -f "${topupdir}/field_hz.nii.gz" "${topupdir}/synb0_b0.nii.gz" "${topupdir}/synb0.json" \
+      "${topupdir}/t1_mask_mindgrab.nii.gz" "${NM_D_QC_DWI}/field.png"
     ;;
 
   synb0)
@@ -77,19 +81,19 @@ case "${route}" in
     fi
 
     # The T1 the port gets: N4-corrected and denoised, as a01 prepares it
-    # (the two share t1_prepare.sh, so a01 reuses these files). The port
+    # (the two share anat_prepare_t1.sh, so a01 reuses these files). The port
     # makes its own brain mask (MindGrab) and skips its own N4.
-    NM_NTHREADS="${nthreads}" bash "${NM_SRC_DIR}/anat/t1_prepare.sh" "${t1}" "${outdir}"
+    bash "${NM_SRC_DIR}/anat/anat_prepare_t1.sh" "${t1}" "${outdir}" "${force}"
 
     # Row 1 of acqparams.txt is the main series: its phase-encoding vector
     # and readout time, as eddy will read them.
     IFS=" " read -r pe_x pe_y pe_z readout < <(head -n 1 "${topupdir}/acqparams.txt")
-    node "${NM_SRC_DIR}/dwi/d02_synb0.mjs" \
+    node "${NM_SRC_DIR}/dwi/d02_estimate_fieldmap.mjs" \
       "${topupdir}/b0_main.nii.gz" "${NM_D_T1}/t1_n4_denoise.nii.gz" \
       "${pe_x} ${pe_y} ${pe_z}" "${readout}" "${nthreads}" "${tmpdir}/synb0"
 
     cp -f "${tmpdir}/synb0/field_hz.nii.gz" "${tmpdir}/synb0/synb0_b0.nii.gz" \
-      "${tmpdir}/synb0/synb0.json" "${topupdir}/"
+      "${tmpdir}/synb0/synb0.json" "${tmpdir}/synb0/t1_mask_mindgrab.nii.gz" "${topupdir}/"
     cp -f "${tmpdir}/synb0/b0_corrected.nii.gz" "${topupdir}/b0_all_topup.nii.gz"
     # A field from an earlier topup run must not reach eddy (d03 takes
     # whichever field d02 left).

@@ -200,6 +200,8 @@ fi
 export NM_DWI_B0_THRESHOLD="${_b0_threshold}"
 
 nm_setup_env
+# --nthreads for every stage and the tools it starts (OpenMP, ITK).
+nm_set_nthreads "${_nthreads}" || exit 1
 # Fail fast if a required tool/template is missing.
 nm_preflight --stages d01,d02,d03,d04,d05 --quiet || exit 1
 # --- Validate arguments ----------------------------------------------------
@@ -304,6 +306,16 @@ else
     echo "  or run this subject in the VoxNorm container, which includes it." >&2
     exit 1
   fi
+  # The T1 preparation step 1 shares (anat_prepare_t1.sh): preflight lists
+  # its tools under a01 only, so the topup route does not need them.
+  for tool in fslreorient2std ImageMath synthstrip N4BiasFieldCorrection DenoiseImage; do
+    if ! command -v "${tool}" >/dev/null 2>&1; then
+      echo "Error: the synb0 route prepares the T1 as step 1 does, and '${tool}'" >&2
+      echo "  is not on PATH. Run bin/nm_preflight.sh --stages a01 for the details, or" >&2
+      echo "  run this subject in the VoxNorm container, which includes it." >&2
+      exit 1
+    fi
+  done
   for f in sdc/src/synb0/pipeline.js models/fold1.onnx; do
     if [[ ! -f "${NM_SYNB0_DIR}/${f}" ]]; then
       echo "Error: the Synb0-DisCo port is not in NM_SYNB0_DIR ($(nm_rel "${NM_SYNB0_DIR}")):" >&2
@@ -382,9 +394,9 @@ fi
 
 if [[ "${readout_time_defaulted}" == "on" ]]; then
   echo "Readout time: ${_readout_time} s (default; --readout-time not given)"
-  echo "  Safe for this pipeline: topup's field is only ever consumed by eddy, and"
-  echo "  the two rescale identically, so a scaling error cancels. Pass --readout-time"
-  echo "  if you export topup_fieldcoef.nii.gz as an Hz fieldmap to other software."
+  echo "  Safe for this pipeline: the field is only ever consumed by eddy, and the"
+  echo "  two rescale identically, so a scaling error cancels. Pass --readout-time if"
+  echo "  you export the field (topup_fieldcoef.nii.gz or field_hz.nii.gz) to other software."
 else
   echo "Readout time: ${_readout_time} s"
 fi
@@ -417,7 +429,7 @@ fi
 if nm_stage_pending "${outdir}" d02 "${_force}"; then
   nm_qc_stage_begin "${outdir}" d02
   echo "Step d2. Estimate susceptibility field (${route})"
-  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d02_estimate_fieldmap.sh" "${outdir}" "${route}" "${_nthreads}" "${_t1}"
+  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d02_estimate_fieldmap.sh" "${outdir}" "${route}" "${_nthreads}" "${_t1}" "${_force}"
   nm_mark_stage_done "${outdir}" d02
   nm_qc_stage_end "${outdir}" d02 || true
 else

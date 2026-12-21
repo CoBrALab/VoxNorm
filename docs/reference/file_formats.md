@@ -200,14 +200,15 @@ volume of the main series.
 | `field_hz.nii.gz` | the susceptibility field in Hz on the b0's grid, `topup`'s model; `eddy --field` takes it |
 | `synb0_b0.nii.gz` | the synthetic undistorted b0 |
 | `b0_all_topup.nii.gz` | `b0_main.nii.gz` corrected with the field (the same name as the corrected b0 pair on the `topup` route) |
+| `t1_mask_mindgrab.nii.gz` | the T1 brain mask the port made (MindGrab), on the T1's grid |
 | `synb0.json` | `registration_dice` (the T1 brain against the template's brain on the network's grid), `warning`, `white_matter_peak`, `seconds`, `threads`, `phase_encoding` (the `acqparams.txt` vector and the voxel-axis code the port got), and `provenance` (the port's own record) |
 
 ### `anat/t1/t1_prepare.stamp`
 
-Two lines: the SHA-256 of the T1 that `t1_prepare.sh` prepared, and the
+Two lines: the SHA-256 of the T1 that `anat_prepare_t1.sh` prepared, and the
 settings of its four steps. Step 0 (`synb0` route) and step 1 reuse
 `t1_reorient`, `t1_mask_nocsf`, `t1_n4` and `t1_n4_denoise` when the stamp
-matches their T1. Delete it to force the four steps to run again.
+matches their T1. `--force` on either step runs the four steps again.
 
 ### `qc/<pipeline>/checks.tsv`
 

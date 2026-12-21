@@ -361,12 +361,17 @@ nm_qc_checks_a05() {
 }
 
 # Synb0-DisCo's registration check, and its QC image (synb0 route only; the
-# topup route writes no synb0.json).
+# topup route writes no synb0.json). On the topup route both are SKIP rows,
+# which replace any left by an earlier synb0 run of the same session.
 nm_qc_checks_d02() {
   local o=$1
   local j="${o}/${NM_SUBDIR_TOPUP}/synb0.json"
   local png="${o}/${NM_SUBDIR_QC_DWI}/field.png"
-  [[ -f "${j}" ]] || return 0
+  if [[ ! -f "${j}" ]]; then
+    nm_qc_record d02 synb0_registration_dice SKIP "" "" "" "topup route"
+    nm_qc_record d02 field_qc_image SKIP "" "" "" "topup route"
+    return 0
+  fi
   nm_qc__num d02 synb0_registration_dice "$(nm_qc_json_num "${j}" registration_dice)" \
     "${NM_QC_SYNB0_DICE_MIN}" 1.0 "${j}" \
     "T1 brain vs the template's brain on the network's grid; when low, check qc/dwi/field.png"

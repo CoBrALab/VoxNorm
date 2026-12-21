@@ -5,7 +5,7 @@
 #   2. brain mask, no CSF                                SynthStrip --no-csf
 #   3. bias field correction inside the mask             N4BiasFieldCorrection
 #   4. denoise                                           DenoiseImage -n Rician
-#      (steps 1-4 are t1_prepare.sh, shared with d02's synb0 route)
+#      (steps 1-4 are anat_prepare_t1.sh, shared with d02's synb0 route)
 #   5. segmentation on the N4 + denoised T1              SynthSeg --post --qc --vol
 #      posteriors summed into GM/WM/CSF probabilities, with the class lists
 #      of the UKB training (CSF incl. ventricles; WM incl. cerebellar WM and
@@ -15,14 +15,15 @@
 #        ImageMath RescaleImage 0 100
 #   7. affine to MNI ICBM152, QC images only            greedy (nm_greedy_linear)
 #
-# Usage: a01_preprocess_t1.sh <input_t1.nii[.gz]> <tp_root>
+# Usage: a01_preprocess_t1.sh <input_t1.nii[.gz]> <tp_root> [on|off]
+#   on (--force): rerun steps 1-4 even if anat_prepare_t1.sh would reuse them
 #
 # Outputs, in <tp_root>/anat/t1/ unless noted:
 #   t1_reorient.nii.gz       input in standard axis order (float)
 #   t1_mask_nocsf.nii.gz     SynthStrip --no-csf mask
 #   t1_n4.nii.gz             N4-corrected
 #   t1_n4_denoise.nii.gz     N4 + denoised (SynthSeg input)
-#   t1_prepare.stamp         input and settings of steps 1-4 (t1_prepare.sh)
+#   t1_prepare.stamp         input and settings of steps 1-4 (anat_prepare_t1.sh)
 #   t1_norm.nii.gz           the preprocessed T1: N4 + denoised + normalized
 #   t1_norm_mni.nii.gz       t1_norm in MNI space (QC only)
 #   t1_mask_mni.nii.gz       mask in MNI space (QC only)
@@ -42,6 +43,7 @@ nm_install_failure_trap
 
 t1=$1
 outdir=$2
+force=${3:-off}
 nm_subject_paths "${outdir}" --create anat
 
 tmpdir=$(mktemp -d -p "${NM_TMPDIR_ROOT}")
@@ -54,7 +56,7 @@ export FSLOUTPUTTYPE=NIFTI_GZ
 # 1-4. Reorient, SynthStrip --no-csf mask, N4, Rician denoise: shared with
 # d02's synb0 route, which may have run them already for this T1. Copies,
 # not links: on the host SynthSeg sees only the tmpdir.
-bash "${NM_SRC_DIR}/anat/t1_prepare.sh" "${t1}" "${outdir}"
+bash "${NM_SRC_DIR}/anat/anat_prepare_t1.sh" "${t1}" "${outdir}" "${force}"
 for f in t1_reorient t1_mask_nocsf t1_n4 t1_n4_denoise; do
   cp "${NM_D_T1}/${f}.nii.gz" "${tmpdir}/"
 done

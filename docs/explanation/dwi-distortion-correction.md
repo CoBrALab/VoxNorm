@@ -30,7 +30,7 @@ Synb0-DisCo v3.1 converted to ONNX, and replaces the tools around it:
 | network | 5 folds in PyTorch, mean | the same 5 folds in ONNX Runtime, mean |
 | field | `topup` against the synthetic b0 | B-spline PE-polar, `topup`'s model, against the synthetic b0 |
 
-The T1 the port gets is the one step 1 segments: `t1_prepare.sh` reorients it,
+The T1 the port gets is the one step 1 segments: `anat_prepare_t1.sh` reorients it,
 masks it with SynthStrip (no CSF), corrects it with N4 inside that mask and
 denoises it. Step 0 and step 1 share these files, so the work is done once.
 The port's own brain mask comes from MindGrab, not from SynthStrip: the
@@ -58,8 +58,15 @@ Both fields have the right shape but about a quarter less amplitude than the
 measured field, so some distortion remains. The port's field correlates
 better with `topup` in 9 of the 12 sessions. After registration to the UK
 Biobank template, the maps of both versions agree with those of the `topup`
-route to about the same degree (FA r 0.98, MD r 0.94, median of 12); the port
-is closer for MD in 11 of the 12 sessions. The port's registration check (Dice
+route to about the same degree (median of 12):
+
+| r with the `topup` route's map | FA | MD | ICVF | ISOVF | OD |
+|---|---|---|---|---|---|
+| the port | 0.98 | 0.94 | 0.85 | 0.95 | 0.93 |
+| Synb0-DisCo v3.1 | 0.98 | 0.93 | 0.84 | 0.95 | 0.92 |
+
+The port is closer for MD in 11 of the 12 sessions. The z-maps of steps 2 to 4
+have not been compared. The port's registration check (Dice
 of the T1 brain and the template brain after the MNI registration) was 0.89
 to 0.90 on all 12 sessions.
 
@@ -111,7 +118,7 @@ the sidecar.
 On the `synb0` route, the port and `eddy` read the direction on different
 axes. `eddy` reads the `acqparams.txt` vector along FSL's axes, which count x
 from the other end when the image's affine has a positive determinant. The
-port reads its direction along the voxel axes. `d02_synb0.mjs` converts the
+port reads its direction along the voxel axes. `d02_estimate_fieldmap.mjs` converts the
 vector to the voxel axes before it calls the port, so `eddy` applies the field
 the way the port estimated it.
 

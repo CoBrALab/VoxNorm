@@ -82,7 +82,7 @@ Stage d02, on the `synb0` route only. Both are optional for preflight;
 
 | what | version | variable | notes |
 |---|---|---|---|
-| `node` | 24.15.0 | | runs `src/dwi/d02_synb0.mjs` |
+| `node` | 24.15.0 | | runs `src/dwi/d02_estimate_fieldmap.mjs` |
 | the port and its model files | `@neurodesk/sdc` 0.8.20261220 (neurodesk/webapps `53068cbfe`) | {envvar}`NM_SYNB0_DIR` | `sdc/` and `models/`, assembled by `container/build.sh synb0`; `/opt/synb0` in the container |
 
 ### System

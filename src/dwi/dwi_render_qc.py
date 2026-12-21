@@ -42,13 +42,27 @@ FIELD_ROWS = {
 }
 
 
-def field_display(marker, vol, mask, b0_range):
-    """(vmin, vmax, cmap, label) for a FIELD_ROWS image."""
-    _, label, cmap = FIELD_ROWS[marker]
+def b0_range(rows, mask):
+    """The grey range shared by the b0 rows: 0 to the 99th percentile of the
+    first b0 row in the mask. None when there is no b0 row."""
+    for marker, path in rows:
+        if marker in FIELD_ROWS and marker != "FIELD":
+            vol, _ = load_ras(path)
+            return 0.0, float(np.percentile(np.nan_to_num(vol)[mask], 99)) or 1.0
+    return None
+
+
+def row_spec(marker, vol, mask, b0_lim):
+    """(image, vmin, vmax, cmap, colour-bar label, row label) for one row."""
+    if marker not in FIELD_ROWS:
+        vmin, vmax, scale, label = DISPLAY[marker]
+        return np.nan_to_num(vol * scale), vmin, vmax, "gray", label, marker
+    name, label, cmap = FIELD_ROWS[marker]
+    vol = np.nan_to_num(vol)
     if marker == "FIELD":
         top = float(np.percentile(np.abs(vol[mask]), 99)) or 1.0
-        return -top, top, cmap, label
-    return b0_range[0], b0_range[1], cmap, label
+        return vol, -top, top, cmap, label, name
+    return vol, b0_lim[0], b0_lim[1], cmap, label, name
 
 
 def main():
@@ -73,20 +87,12 @@ def main():
     slicer = Slicer(mask)
 
     m = Montage(len(rows), args.title)
-    b0_range = None
+    b0_lim = b0_range(rows, mask)
     for r, (marker, path) in enumerate(rows):
         vol, _ = load_ras(path)
         if vol.shape != mask.shape:
             sys.exit(f"Error: {path} has shape {vol.shape}, mask has {mask.shape}")
-        cmap = "gray"
-        if marker in FIELD_ROWS:
-            vol = np.nan_to_num(vol)
-            if marker != "FIELD" and b0_range is None:
-                b0_range = (0.0, float(np.percentile(vol[mask], 99)) or 1.0)
-            vmin, vmax, cmap, label = field_display(marker, vol, mask, b0_range)
-        else:
-            vmin, vmax, scale, label = DISPLAY[marker]
-            vol = np.nan_to_num(vol * scale)
+        vol, vmin, vmax, cmap, label, name = row_spec(marker, vol, mask, b0_lim)
 
         im = None
         for c, (plane, orient) in enumerate(slicer.panels(vol)):
@@ -96,7 +102,7 @@ def main():
             ax.set_axis_off()
             if r == 0:
                 ax.set_title(orient, color="white", fontsize=8)
-        m.row_label(r, FIELD_ROWS[marker][0] if marker in FIELD_ROWS else marker)
+        m.row_label(r, name)
         m.colorbar(r, im, label)
 
     m.save(args.out)

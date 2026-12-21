@@ -172,7 +172,7 @@ fi
 #   topup - the reverse series, with its own direction and readout time
 #   synb0 - Synb0-DisCo's synthetic undistorted b0: same direction as the
 #           main series, readout time 0 (infinite bandwidth, no distortion).
-#           The port builds these two rows itself from row 1 (d02_synb0.mjs),
+#           The port builds these two rows itself from row 1 (d02_estimate_fieldmap.mjs),
 #           and eddy reads row 1 only (index.txt).
 pe_vec=$(nm_dwi_pe_to_vector "${pe_dir}")
 if [[ "${route}" == "topup" ]]; then

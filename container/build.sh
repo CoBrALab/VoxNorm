@@ -23,6 +23,14 @@ set -uo pipefail
 
 CONTAINER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NM_ROOT_DIR="$(cd "${CONTAINER_DIR}/.." && pwd)"
+# Paths given relative to where the script was started, made absolute before
+# the cd below.
+for _v in NM_WEBAPPS_DIR NM_SYNB0_MODELS_SRC; do
+  if [[ -n "${!_v:-}" && "${!_v}" != /* ]]; then
+    printf -v "${_v}" '%s/%s' "${PWD}" "${!_v}"
+  fi
+done
+unset _v
 cd "${CONTAINER_DIR}"
 
 # --- apptainer selection ----------------------------------------------------
@@ -220,7 +228,7 @@ extract_greedy() {
 #             it is copied in) and without the parts Node never loads
 #   models/   the five ONNX folds and three MNI 2009c images the port pins,
 #             with their notices, checked against SHA256SUMS
-# d02 runs it with node (src/dwi/d02_synb0.mjs); on the host, NM_SYNB0_DIR
+# d02 runs it with node (src/dwi/d02_estimate_fieldmap.mjs); on the host, NM_SYNB0_DIR
 # points here (bin/nm_config.sh's default).
 #
 # Needs NM_WEBAPPS_DIR: a neurodesk/webapps checkout at SYNB0_WEBAPPS_COMMIT
@@ -283,24 +291,18 @@ extract_synb0() {
   done
   find "${new}/sdc" -xtype l -delete
 
-  local f
-  if [[ -n "${NM_SYNB0_MODELS_SRC:-}" ]]; then
-    echo "Synb0-DisCo: copying the model files from ${NM_SYNB0_MODELS_SRC}"
-    curl -fsSL -o "${new}/models/SHA256SUMS" "${SYNB0_MODELS_URL}/SHA256SUMS" || return 1
-    for f in $(awk '{print $2}' "${new}/models/SHA256SUMS"); do
-      if [[ -f "${NM_SYNB0_MODELS_SRC}/${f}" ]]; then
-        cp -L "${NM_SYNB0_MODELS_SRC}/${f}" "${new}/models/"
-      else
-        curl -fsSL -o "${new}/models/${f}" "${SYNB0_MODELS_URL}/${f}" || return 1
-      fi
-    done
-  else
-    echo "Synb0-DisCo: downloading the model files (~400 MB) from ${SYNB0_MODELS_URL}"
-    curl -fsSL -o "${new}/models/SHA256SUMS" "${SYNB0_MODELS_URL}/SHA256SUMS" || return 1
-    for f in $(awk '{print $2}' "${new}/models/SHA256SUMS"); do
+  # The checksums always come from the pinned URL; a local copy only saves
+  # the download, and must match them.
+  local f src="${NM_SYNB0_MODELS_SRC:-}"
+  echo "Synb0-DisCo: model files from ${src:-${SYNB0_MODELS_URL}}"
+  curl -fsSL -o "${new}/models/SHA256SUMS" "${SYNB0_MODELS_URL}/SHA256SUMS" || return 1
+  for f in $(awk '{print $2}' "${new}/models/SHA256SUMS"); do
+    if [[ -n "${src}" && -f "${src}/${f}" ]]; then
+      cp -L "${src}/${f}" "${new}/models/"
+    else
       curl -fsSL -o "${new}/models/${f}" "${SYNB0_MODELS_URL}/${f}" || return 1
-    done
-  fi
+    fi
+  done
   (cd "${new}/models" && sha256sum --quiet -c SHA256SUMS) || {
     echo "Error: the model files do not match SHA256SUMS" >&2
     return 1

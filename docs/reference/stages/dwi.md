@@ -31,8 +31,8 @@ d01 done.
 ```{describe} d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>]
 
 :Requires: d01. `<t1>` (`.nii` or `.nii.gz`) is required when and only when the route is `synb0`.
-:Tools: `topup`, `bet`, `fslmaths`, the FSL `b02b0.cnf` config; on the `synb0` route also `node` and Neurodesk's Synb0-DisCo port ({envvar}`NM_SYNB0_DIR`, run by `d02_synb0.mjs`), and the T1 preparation's tools (`t1_prepare.sh`: `fslreorient2std`, `ImageMath`, `synthstrip`, `N4BiasFieldCorrection`, `DenoiseImage`)
-:Writes: both routes: `dwi/topup/b0_all_topup.nii.gz` (the corrected b0s), `b0_all_topup_avg.nii.gz`, `b0_all_topup_avg_brain.nii.gz`, `b0_all_topup_avg_brain_mask.nii.gz`. `topup` route: `topup_fieldcoef.nii.gz`, `topup_movpar.txt`. `synb0` route: `field_hz.nii.gz`, `synb0_b0.nii.gz`, `synb0.json`, `qc/dwi/field.png`, and `anat/t1/t1_reorient`, `t1_mask_nocsf`, `t1_n4`, `t1_n4_denoise` with `t1_prepare.stamp`
+:Tools: `topup`, `bet`, `fslmaths`, the FSL `b02b0.cnf` config; on the `synb0` route also `node` and Neurodesk's Synb0-DisCo port ({envvar}`NM_SYNB0_DIR`, run by `d02_estimate_fieldmap.mjs`), and the T1 preparation's tools (`anat_prepare_t1.sh`: `fslreorient2std`, `ImageMath`, `synthstrip`, `N4BiasFieldCorrection`, `DenoiseImage`)
+:Writes: both routes: `dwi/topup/b0_all_topup.nii.gz` (the corrected b0s), `b0_all_topup_avg.nii.gz`, `b0_all_topup_avg_brain.nii.gz`, `b0_all_topup_avg_brain_mask.nii.gz`. `topup` route: `topup_fieldcoef.nii.gz`, `topup_movpar.txt`. `synb0` route: `field_hz.nii.gz`, `synb0_b0.nii.gz`, `t1_mask_mindgrab.nii.gz`, `synb0.json`, `qc/dwi/field.png`, and `anat/t1/t1_reorient`, `t1_mask_nocsf`, `t1_n4`, `t1_n4_denoise` with `t1_prepare.stamp`
 :QC checks: `synb0_registration_dice`, `field_qc_image` (`synb0` route only)
 
 Estimates the susceptibility field by whichever route the data supports.

@@ -112,9 +112,9 @@ NM_DEPS=(
 "ANTSUseDeformationFieldToGetAffineTransform|bin|ANTs|2.6.2|nm_probe_ants|a04|required|"
 "ConvertTransformFile|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a03,prep_it|required|Greedy affines to ITK .mat; identity affine placeholder (intermediate-template branch)"
 "CreateJacobianDeterminantImage|bin|ANTs|2.6.2|nm_probe_ants|a04|required|log=1 is a natural log"
-"DenoiseImage|bin|ANTs|2.6.2|nm_probe_ants|a01,d02,a02,a04,a05|required|output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996)"
-"ImageMath|bin|ANTs|2.6.2|nm_probe_ants|a01,d02,a02,a04,a05|required|"
-"N4BiasFieldCorrection|bin|ANTs|2.6.2|nm_probe_ants|a01,d02|required|"
+"DenoiseImage|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996)"
+"ImageMath|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|also d02 on the synb0 route (checked by nm_0_dwi.sh)"
+"N4BiasFieldCorrection|bin|ANTs|2.6.2|nm_probe_ants|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh)"
 "ResampleImage|bin|ANTs|2.6.2|nm_probe_ants|a02,n02|required|"
 "ThresholdImage|bin|ANTs|2.6.2|nm_probe_ants|a02,a05|required|"
 
@@ -125,14 +125,14 @@ NM_DEPS=(
 "eddy_quad|bin|FSL|6.0.7.7|nm_probe_fsl|d03|optional|writes qc/dwi/eddy.json; d03 tolerates its failure by design"
 "fslmaths|bin|FSL|6.0.7.7|nm_probe_fsl|d02|required|"
 "fslmerge|bin|FSL|6.0.7.7|nm_probe_fsl|d01|required|"
-"fslreorient2std|bin|FSL|6.0.7.7|nm_probe_fsl|a01,d02|required|axis permutation only, no resampling"
+"fslreorient2std|bin|FSL|6.0.7.7|nm_probe_fsl|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); axis permutation only, no resampling"
 "fslroi|bin|FSL|6.0.7.7|nm_probe_fsl|d01,d03|required|also replaces MRtrix mrgrid pad"
 "fslselectvols|bin|FSL|6.0.7.7|nm_probe_fsl|d04,d05|required|"
 "fslval|bin|FSL|6.0.7.7|nm_probe_fsl|d01|required|"
 "topup|bin|FSL|6.0.7.7|nm_probe_fsl|d02|required|"
 
 # --- SynthStrip / SynthSeg -------------------------------------------------
-"synthstrip|bin|synthstrip|1.8|-|a01,d02|required|no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question"
+"synthstrip|bin|synthstrip|1.8|-|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question"
 "NM_SYNTHSEG_SIMG|datafile|FreeSurfer|8.2.0|-|a01|host|apptainer image with mri_synthseg (FreeSurfer 8.2.0, neurodesk synthseg_8.2.0_20261016); run with --post --vol --qc, no --robust/--parc"
 "mri_synthseg|bin|FreeSurfer|8.2.0|-|a01|container|the image's own mri_synthseg script and the two models a01 uses, copied out of NM_SYNTHSEG_SIMG at base-build time, run by a Python 3.10 venv with the image's pins (env/requirements_seg.txt)"
 
@@ -141,13 +141,13 @@ NM_DEPS=(
 "greedy|bin|Greedy|1.3.0-alpha|-|a01,a02,a03,prep_it|container|the binary copied out of NM_GREEDY_SIMG at base-build time"
 
 # --- Synb0-DisCo (Neurodesk port) --------------------------------------------
-"node|bin|Node.js|24.15.0|nm_probe_node|d02|optional|runs the Synb0-DisCo port (src/dwi/d02_synb0.mjs); synb0 route only, which nm_0_dwi.sh checks before it starts"
+"node|bin|Node.js|24.15.0|nm_probe_node|d02|optional|runs the Synb0-DisCo port (src/dwi/d02_estimate_fieldmap.mjs); synb0 route only, which nm_0_dwi.sh checks before it starts"
 "NM_SYNB0_DIR|datafile|neurodesk|@neurodesk/sdc 0.8.20261220 (neurodesk/webapps@53068cbfe)|-|d02|optional|sdc/ (the port, pnpm deploy) and models/ (5 ONNX folds of Synb0-DisCo v3.1 and 3 MNI 2009c images, SHA-256 pinned by the port); assembled by container/build.sh, at /opt/synb0 in the container"
 
 # --- System ----------------------------------------------------------------
 "flock|bin|system|-|-|prep_it|required|util-linux; guards nm_prep_intermediate_template.sh against two prep runs racing the same template"
 "bc|bin|system|1.07.1|nm_probe_bc|a04,a05|required|nm_denoise's scale factor"
-"python|bin|python|3.11/3.12|nm_probe_python|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
+"python|bin|python|3.11/3.12|nm_probe_python|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
 "uv|bin|system|0.8.21|nm_probe_uv||optional|build-time only; needed to create the venvs"
 "apptainer|bin|system|1.5.3|nm_probe_apptainer|a01,a02,a03,prep_it|host|runs SynthSeg (a01) and Greedy (a01, a02, a03, prep_it). Build images with modules unloaded (see container/build.sh)"
 
@@ -159,12 +159,12 @@ NM_DEPS=(
 "dmri-amico|py|python|2.1.1|-|d05|required|AMICO; fit_ICVF was renamed fit_NDI upstream -- d05_fit_noddi.py handles both"
 "dipy|py|python|1.12.1|-|d05|required|pulled in by dmri-amico"
 "pcntoolkit|py|python|1.4.0 (gdevenyi/PCNToolkit@4219457)|-|n01|required|LOAD-BEARING PIN: the lab's fork, pinned by commit; never the PyPI release. CompositeBasisFunction (nonlinear tissue covariates) comes from it"
-"nibabel|py|python|5.4.2|-|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
-"numpy|py|python|2.5.3|-|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m03,c01,n01,n02,n03|required|"
+"nibabel|py|python|5.4.2|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
+"numpy|py|python|2.5.3|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n01,n02,n03|required|"
 "scipy|py|python|1.18.1|-|a03,a04,a06,d05,n01,n03|required|reads ITK .mat affines (scipy.io.loadmat); AMICO's fits; Shapiro W, densities and sampling bands of the QC figures (n03)"
 "pandas|py|python|3.0.6|-|c01,n01,n03|required|"
 "pyarrow|py|python|25.0.1|-|m03,c01,n01,n02,n03|required|reads and writes the parquet matrices (src/lib/nm_matrix.py)"
-"matplotlib|py|python|3.11.2|-|d04,d05,a06,m02,c01,n03|required|QC images (src/lib/qc_montage.py, src/lib/nm_qcplot.py); Agg backend, no display needed"
+"matplotlib|py|python|3.11.2|-|d02,d04,d05,a06,m02,c01,n03|required|QC images (src/lib/qc_montage.py, src/lib/nm_qcplot.py); Agg backend, no display needed"
 "joblib|py|python|1.6.0|-|n01|required|"
 "packaging|py|python|26.3|-|n01|required|pulled in by pcntoolkit"
 
