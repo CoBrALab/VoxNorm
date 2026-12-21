@@ -9,9 +9,10 @@
 # intermediate b-value as motion references (e.g. six at b=500); too few directions to constrain a compartment model, and AMICO will
 # fit them anyway.
 #
-# Usage: d05_fit_noddi.sh <tp_root> <min_shell_dirs> [<noddi_shells_csv>]
+# Usage: d05_fit_noddi.sh <tp_root> <min_shell_dirs> <nthreads> [<noddi_shells_csv>]
 #
-# <noddi_shells_csv> overrides the automatic selection entirely.
+# <nthreads> sets the threads of AMICO's voxel fit; the maps are the same at
+# any count. <noddi_shells_csv> overrides the automatic selection entirely.
 # Requires d01-d03 to have run against the same <tp_root>.
 #
 # Outputs (written into dwi/noddi/, per src/lib/lib_paths.sh --
@@ -34,7 +35,8 @@ nm_install_failure_trap
 
 outdir=$1
 min_shell_dirs=$2
-noddi_shells=${3:-}
+nthreads=$3
+noddi_shells=${4:-}
 nm_subject_paths "${outdir}" --create dwi
 dwidir="${NM_D_DWI}"
 eddydir="${NM_D_EDDY}"
@@ -44,6 +46,9 @@ tmpdir=$(mktemp -d -p "${NM_TMPDIR_ROOT}")
 trap 'rm -rf "${tmpdir}"' EXIT
 
 nm_setup_env
+# Validates <nthreads> and sets OMP_NUM_THREADS from it, so the BLAS pools
+# outside AMICO's fit match the requested count on a standalone run too.
+nm_set_nthreads "${nthreads}" || exit 1
 nm_require_outputs d05 \
   "${eddydir}/dwi.nii.gz" \
   "${eddydir}/dwi.eddy_rotated_bvecs" \
@@ -107,7 +112,8 @@ mkdir -p "${DIPY_HOME}"
   "${tmpdir}/noddi_out" \
   "${tmpdir}/${subject}/for_noddi.bval" \
   "${tmpdir}/${subject}/for_noddi.bvec" \
-  "${noddi_shells}"
+  "${noddi_shells}" \
+  "${nthreads}"
 
 rm -rf "${noddidir}"
 mkdir -p "${noddidir}"

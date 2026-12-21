@@ -80,7 +80,7 @@ Tensor fit on the b0s plus one shell. Warns and skips (no output) when the
 acquisition has no diffusion-weighted shell.
 ```
 
-```{describe} d05_fit_noddi.sh <tp_root> <min_shell_dirs> [<noddi_shells_csv>]
+```{describe} d05_fit_noddi.sh <tp_root> <min_shell_dirs> <nthreads> [<noddi_shells_csv>]
 
 :Requires: d01–d03. Uses the b0s plus the detected shell nearest each value of {envvar}`NM_DWI_NODDI_SHELLS` (default `1000,2000`); a shell with fewer than `<min_shell_dirs>` directions is never chosen; `<noddi_shells_csv>` overrides the selection.
 :Tools: `fslselectvols`, `mnc2nii`, the DWI Python environment ({envvar}`NM_DWI_VENV`) with AMICO and matplotlib
@@ -88,7 +88,8 @@ acquisition has no diffusion-weighted shell.
 :QC checks: `noddi_shell_coverage`
 
 Multi-shell NODDI via AMICO on the shell-subsetted, eddy-corrected data.
-Warns and skips when no shell near the targets has enough directions.
+`<nthreads>` sets the threads of AMICO's voxel fit. Warns and skips when no
+shell near the targets has enough directions.
 It sets `DIPY_HOME` to a folder in its temporary directory and ignores any
 `DIPY_HOME` already set. The worker computes the rotation-matrix file that
 AMICO needs there.
@@ -105,7 +106,7 @@ The layout and the ranges live in `src/lib/qc_montage.py`, which step 1's
 QC images share.
 ```
 
-```{describe} d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
+```{describe} d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv> [<nthreads>]
 
 :Requires: `<study_path>/<subject>/` with the shell-subsetted `dwi.nii.gz`, `mask.nii.gz` and the gradient files; optionally `DIPY_HOME`
 :Tools: the DWI Python environment ({envvar}`NM_DWI_VENV`), `dmri-amico`
@@ -114,7 +115,9 @@ QC images share.
 
 The Python worker d05 runs inside the DWI environment. Accepts both older
 and newer AMICO output names (`fit_ICVF`/`fit_NDI`, `fit_OD`/`fit_ODI`,
-`fit_ISOVF`/`fit_FWF`) and renames them to VoxNorm's marker stubs. Runs
-single-threaded on purpose. Exits with the usage line on a wrong argument
-count.
+`fit_ISOVF`/`fit_FWF`) and renames them to VoxNorm's marker stubs.
+`<nthreads>` (default 1) sets AMICO's `nthreads`, the threads of the voxel
+fit. AMICO's `BLAS_nthreads` stays at 1, so the two never oversubscribe the
+cores. The maps are identical at any thread count. Exits with the usage line
+on a wrong argument count.
 ```

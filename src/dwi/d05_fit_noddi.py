@@ -9,7 +9,12 @@ empty, it is set to <study_path>/dipy_home. AMICO writes the rotation-matrix
 file in place, so parallel runs that share one DIPY_HOME can race: give each
 run its own, or create the file before the runs start.
 
-Usage: d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv>
+<nthreads> (default 1) sets the threads of AMICO's voxel fit. AMICO's BLAS
+threads stay at 1: the fit already runs one voxel per thread, and BLAS
+threads on top of it would oversubscribe the cores. The maps do not depend
+on the thread count.
+
+Usage: d05_fit_noddi.py <study_path> <subject> <output_path> <bval> <bvec> <shells_csv> [<nthreads>]
 """
 
 import os
@@ -57,7 +62,7 @@ def collect_results(output_path):
 
 
 def main():
-    if len(sys.argv) != 7:
+    if len(sys.argv) not in (7, 8):
         raise SystemExit(__doc__.strip().splitlines()[-1])
 
     study_path = sys.argv[1]
@@ -66,6 +71,14 @@ def main():
     bval = sys.argv[4]
     bvec = sys.argv[5]
     shells = [float(b) for b in sys.argv[6].split(",")]
+    nthreads = 1
+    if len(sys.argv) == 8:
+        try:
+            nthreads = int(sys.argv[7])
+        except ValueError:
+            nthreads = 0
+        if nthreads < 1:
+            raise SystemExit(f"Error: <nthreads> must be a positive integer, got '{sys.argv[7]}'")
 
     # DIPY reads DIPY_HOME when it is imported, so set it before importing amico.
     if not os.environ.get("DIPY_HOME"):
@@ -89,8 +102,7 @@ def main():
     )
 
     ae.set_model("NODDI")
-    # Both pinned to 1
-    ae.set_config("nthreads", 1)
+    ae.set_config("nthreads", nthreads)
     ae.set_config("BLAS_nthreads", 1)
 
     # generate_kernels reads AMICO's rotation matrices from DIPY_HOME.
