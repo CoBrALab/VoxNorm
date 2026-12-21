@@ -5,6 +5,7 @@
 #   2. brain mask, no CSF                                SynthStrip --no-csf
 #   3. bias field correction inside the mask             N4BiasFieldCorrection
 #   4. denoise                                           DenoiseImage -n Rician
+#      (steps 1-4 are anat_prepare_t1.sh, shared with d02's synb0 route)
 #   5. segmentation on the N4 + denoised T1              SynthSeg --post --qc --vol
 #      posteriors summed into GM/WM/CSF probabilities, with the class lists
 #      of the UKB training (CSF incl. ventricles; WM incl. cerebellar WM and
@@ -14,13 +15,15 @@
 #        ImageMath RescaleImage 0 100
 #   7. affine to MNI ICBM152, QC images only            greedy (nm_greedy_linear)
 #
-# Usage: a01_preprocess_t1.sh <input_t1.nii[.gz]> <tp_root>
+# Usage: a01_preprocess_t1.sh <input_t1.nii[.gz]> <tp_root> [on|off]
+#   on (--force): rerun steps 1-4 even if anat_prepare_t1.sh would reuse them
 #
 # Outputs, in <tp_root>/anat/t1/ unless noted:
 #   t1_reorient.nii.gz       input in standard axis order (float)
 #   t1_mask_nocsf.nii.gz     SynthStrip --no-csf mask
 #   t1_n4.nii.gz             N4-corrected
 #   t1_n4_denoise.nii.gz     N4 + denoised (SynthSeg input)
+#   t1_prepare.stamp         input and settings of steps 1-4 (anat_prepare_t1.sh)
 #   t1_norm.nii.gz           the preprocessed T1: N4 + denoised + normalized
 #   t1_norm_mni.nii.gz       t1_norm in MNI space (QC only)
 #   t1_mask_mni.nii.gz       mask in MNI space (QC only)
@@ -40,6 +43,7 @@ nm_install_failure_trap
 
 t1=$1
 outdir=$2
+force=${3:-off}
 nm_subject_paths "${outdir}" --create anat
 
 tmpdir=$(mktemp -d -p "${NM_TMPDIR_ROOT}")
@@ -49,23 +53,13 @@ nm_setup_env
 nthreads=$(nm_nthreads)
 export FSLOUTPUTTYPE=NIFTI_GZ
 
-# 1. Reorient (axis permutation/flip only, no resampling), as float. FSL
-# reads a link in the tmpdir, not the input itself (see nm_fsl_input).
-fslreorient2std "$(nm_fsl_input "${t1}" "${tmpdir}" t1_input)" "${tmpdir}/t1_reorient_in.nii.gz"
-ImageMath 3 "${tmpdir}/t1_reorient.nii.gz" m "${tmpdir}/t1_reorient_in.nii.gz" 1
-
-# 2. Brain mask. --no-csf at the default 1 mm border: the combination
-# that held up in a parameter test (negative borders with --no-csf
-# punched holes in cortex).
-synthstrip -i "${tmpdir}/t1_reorient.nii.gz" -m "${tmpdir}/t1_mask_nocsf.nii.gz" \
-  --no-csf -t "${nthreads}"
-
-# 3. N4 inside the mask; the field is applied to the whole image.
-N4BiasFieldCorrection -d 3 -i "${tmpdir}/t1_reorient.nii.gz" -x "${tmpdir}/t1_mask_nocsf.nii.gz" \
-  -s 4 -b "[200]" -c "[50x50x50x50,1e-7]" -o "${tmpdir}/t1_n4.nii.gz"
-
-# 4. Denoise. T1 magnitude images are Rician.
-DenoiseImage -d 3 -n Rician -i "${tmpdir}/t1_n4.nii.gz" -o "${tmpdir}/t1_n4_denoise.nii.gz"
+# 1-4. Reorient, SynthStrip --no-csf mask, N4, Rician denoise: shared with
+# d02's synb0 route, which may have run them already for this T1. Copies,
+# not links: on the host SynthSeg sees only the tmpdir.
+bash "${NM_SRC_DIR}/anat/anat_prepare_t1.sh" "${t1}" "${outdir}" "${force}"
+for f in t1_reorient t1_mask_nocsf t1_n4 t1_n4_denoise; do
+  cp "${NM_D_T1}/${f}.nii.gz" "${tmpdir}/"
+done
 
 # 5. SynthSeg, run as for the UKB training (no --robust, no --parc; .nii.gz outputs: uncompressed .nii crashes with a bus error).
 nm_synthseg_exec "${tmpdir}" mri_synthseg \
@@ -123,7 +117,7 @@ antsApplyTransforms -d 3 -i "${tmpdir}/t1_norm.nii.gz" -r "${NM_MNI_T1}" \
 antsApplyTransforms -d 3 -n GenericLabel -i "${tmpdir}/t1_mask_nocsf.nii.gz" -r "${NM_MNI_T1}" \
   -o "${tmpdir}/t1_mask_mni.nii.gz" -t "${tmpdir}/t1_to_mni_0GenericAffine.mat"
 
-for f in t1_reorient t1_mask_nocsf t1_n4 t1_n4_denoise t1_norm t1_norm_mni t1_mask_mni; do
+for f in t1_norm t1_norm_mni t1_mask_mni; do
   cp "${tmpdir}/${f}.nii.gz" "${NM_D_T1}/"
 done
 for f in synthseg_labels.nii.gz synthseg_probGM.nii.gz synthseg_probWM.nii.gz \

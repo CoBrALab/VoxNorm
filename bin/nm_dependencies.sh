@@ -100,6 +100,7 @@ nm_probe_bc()       { bc --version 2>/dev/null | sed -n '1p' | awk '{print $2}';
 nm_probe_uv()       { uv --version 2>/dev/null | awk '{print $2}'; }
 nm_probe_python()   { "${NM_PYTHON:-python}" -V 2>&1 | awk '{print $2}'; }
 nm_probe_apptainer(){ apptainer --version 2>/dev/null | awk '{print $NF}'; }
+nm_probe_node()     { node --version 2>/dev/null | sed 's/^v//'; }
 
 # ---------------------------------------------------------------------------
 # THE MANIFEST
@@ -111,9 +112,9 @@ NM_DEPS=(
 "ANTSUseDeformationFieldToGetAffineTransform|bin|ANTs|2.6.2|nm_probe_ants|a04|required|"
 "ConvertTransformFile|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a03,prep_it|required|Greedy affines to ITK .mat; identity affine placeholder (intermediate-template branch)"
 "CreateJacobianDeterminantImage|bin|ANTs|2.6.2|nm_probe_ants|a04|required|log=1 is a natural log"
-"DenoiseImage|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996)"
-"ImageMath|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|"
-"N4BiasFieldCorrection|bin|ANTs|2.6.2|nm_probe_ants|a01|required|"
+"DenoiseImage|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996)"
+"ImageMath|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a04,a05|required|also d02 on the synb0 route (checked by nm_0_dwi.sh)"
+"N4BiasFieldCorrection|bin|ANTs|2.6.2|nm_probe_ants|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh)"
 "ResampleImage|bin|ANTs|2.6.2|nm_probe_ants|a02,n02|required|"
 "ThresholdImage|bin|ANTs|2.6.2|nm_probe_ants|a02,a05|required|"
 
@@ -124,14 +125,14 @@ NM_DEPS=(
 "eddy_quad|bin|FSL|6.0.7.7|nm_probe_fsl|d03|optional|writes qc/dwi/eddy.json; d03 tolerates its failure by design"
 "fslmaths|bin|FSL|6.0.7.7|nm_probe_fsl|d02|required|"
 "fslmerge|bin|FSL|6.0.7.7|nm_probe_fsl|d01|required|"
-"fslreorient2std|bin|FSL|6.0.7.7|nm_probe_fsl|a01|required|axis permutation only, no resampling"
+"fslreorient2std|bin|FSL|6.0.7.7|nm_probe_fsl|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); axis permutation only, no resampling"
 "fslroi|bin|FSL|6.0.7.7|nm_probe_fsl|d01,d03|required|also replaces MRtrix mrgrid pad"
 "fslselectvols|bin|FSL|6.0.7.7|nm_probe_fsl|d04,d05|required|"
 "fslval|bin|FSL|6.0.7.7|nm_probe_fsl|d01|required|"
 "topup|bin|FSL|6.0.7.7|nm_probe_fsl|d02|required|"
 
 # --- SynthStrip / SynthSeg -------------------------------------------------
-"synthstrip|bin|synthstrip|1.8|-|a01|required|no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question"
+"synthstrip|bin|synthstrip|1.8|-|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question"
 "NM_SYNTHSEG_SIMG|datafile|FreeSurfer|8.2.0|-|a01|host|apptainer image with mri_synthseg (FreeSurfer 8.2.0, neurodesk synthseg_8.2.0_20261016); run with --post --vol --qc, no --robust/--parc"
 "mri_synthseg|bin|FreeSurfer|8.2.0|-|a01|container|the image's own mri_synthseg script and the two models a01 uses, copied out of NM_SYNTHSEG_SIMG at base-build time, run by a Python 3.10 venv with the image's pins (env/requirements_seg.txt)"
 
@@ -139,12 +140,16 @@ NM_DEPS=(
 "NM_GREEDY_SIMG|datafile|ITK-SNAP|4.4.0|-|a01,a02,a03,prep_it|host|apptainer image itksnap_4.4.0_20260117 with greedy 1.3.0-alpha; run by nm_greedy (src/lib/lib_common.sh)"
 "greedy|bin|Greedy|1.3.0-alpha|-|a01,a02,a03,prep_it|container|the binary copied out of NM_GREEDY_SIMG at base-build time"
 
+# --- Synb0-DisCo (Neurodesk port) --------------------------------------------
+"node|bin|Node.js|24.15.0|nm_probe_node|d02|optional|runs the Synb0-DisCo port (src/dwi/d02_estimate_fieldmap.mjs); synb0 route only, which nm_0_dwi.sh checks before it starts"
+"NM_SYNB0_DIR|datafile|neurodesk|@neurodesk/sdc 0.8.20261220 (neurodesk/webapps@53068cbfe)|-|d02|optional|sdc/ (the port, pnpm deploy) and models/ (5 ONNX folds of Synb0-DisCo v3.1 and 3 MNI 2009c images, SHA-256 pinned by the port); assembled by container/build.sh, at /opt/synb0 in the container"
+
 # --- System ----------------------------------------------------------------
 "flock|bin|system|-|-|prep_it|required|util-linux; guards nm_prep_intermediate_template.sh against two prep runs racing the same template"
 "bc|bin|system|1.07.1|nm_probe_bc|a04,a05|required|nm_denoise's scale factor"
-"python|bin|python|3.11/3.12|nm_probe_python|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
+"python|bin|python|3.11/3.12|nm_probe_python|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
 "uv|bin|system|0.8.21|nm_probe_uv||optional|build-time only; needed to create the venvs"
-"apptainer|bin|system|1.5.3|nm_probe_apptainer|a01,a02,a03,d02,prep_it|host|runs SynthSeg (a01), Greedy (a01, a02, a03, prep_it) and SynB0 (d02, SynB0 route only). Build images with modules unloaded (see container/build.sh)"
+"apptainer|bin|system|1.5.3|nm_probe_apptainer|a01,a02,a03,prep_it|host|runs SynthSeg (a01) and Greedy (a01, a02, a03, prep_it). Build images with modules unloaded (see container/build.sh)"
 
 # --- Python environment (NM_DWI_VENV = NM_COMBAT_VENV = NM_NM_VENV, Python 3.12)
 # One venv for every step, built from env/requirements_pipeline.txt (a full
@@ -154,12 +159,12 @@ NM_DEPS=(
 "dmri-amico|py|python|2.1.1|-|d05|required|AMICO; fit_ICVF was renamed fit_NDI upstream -- d05_fit_noddi.py handles both"
 "dipy|py|python|1.12.1|-|d05|required|pulled in by dmri-amico"
 "pcntoolkit|py|python|1.4.0 (gdevenyi/PCNToolkit@4219457)|-|n01|required|LOAD-BEARING PIN: the lab's fork, pinned by commit; never the PyPI release. CompositeBasisFunction (nonlinear tissue covariates) comes from it"
-"nibabel|py|python|5.4.2|-|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
-"numpy|py|python|2.5.3|-|a01,a02,a03,a04,a05,a06,prep_it,d04,d05,m03,c01,n01,n02,n03|required|"
+"nibabel|py|python|5.4.2|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
+"numpy|py|python|2.5.3|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n01,n02,n03|required|"
 "scipy|py|python|1.18.1|-|a03,a04,a06,d05,n01,n03|required|reads ITK .mat affines (scipy.io.loadmat); AMICO's fits; Shapiro W, densities and sampling bands of the QC figures (n03)"
 "pandas|py|python|3.0.6|-|c01,n01,n03|required|"
 "pyarrow|py|python|25.0.1|-|m03,c01,n01,n02,n03|required|reads and writes the parquet matrices (src/lib/nm_matrix.py)"
-"matplotlib|py|python|3.11.2|-|d04,d05,a06,m02,c01,n03|required|QC images (src/lib/qc_montage.py, src/lib/nm_qcplot.py); Agg backend, no display needed"
+"matplotlib|py|python|3.11.2|-|d02,d04,d05,a06,m02,c01,n03|required|QC images (src/lib/qc_montage.py, src/lib/nm_qcplot.py); Agg backend, no display needed"
 "joblib|py|python|1.6.0|-|n01|required|"
 "packaging|py|python|26.3|-|n01|required|pulled in by pcntoolkit"
 
@@ -176,11 +181,9 @@ NM_DEPS=(
 "NM_MASK_2MM|datafile|VoxNorm|-|-|a04,a05,a06|required|templates/tissue/Mask_2mm.nii.gz; also the stage-a05 Dice target"
 "NM_MASK_2MM_DIL2|datafile|VoxNorm|-|-|m03,n02,n03|required|templates/tissue/Mask_2mm_dil2.nii.gz"
 "NM_MASK_2MM_VOXEL_INDEX|datafile|VoxNorm|-|-|m03,n02,n03|required|templates/UKB/mask_2mm_voxel_index.parquet; matrix column -> NIfTI voxel"
-"NM_COMBAT_PRIORS_DIR|datafile|external|-|-|c01|optional|combat_priors/; 279 UKB ComBat prior JSONs (298 MB), not vendored -- bind-mount/copy in yourself, see docs/installation.md; optional like NM_SYNB0_SIF/NM_FS_LICENSE below so 'preflight --all' still passes at container build time, when it can't be mounted yet -- nm_3_combat.sh's own preflight call still catches it missing at actual run time"
+"NM_COMBAT_PRIORS_DIR|datafile|external|-|-|c01|optional|combat_priors/; 279 UKB ComBat prior JSONs (298 MB), not vendored -- bind-mount/copy in yourself, see docs/installation.md; optional like NM_SYNB0_DIR above so 'preflight --all' still passes at container build time, when it can't be mounted yet -- nm_3_combat.sh's own preflight call still catches it missing at actual run time"
 "NM_NM_PRIORS_DIR|datafile|external|-|-|n01|optional|pretrained UKB BLR normative models, one nmzarr store (format 0.3, a .zarr folder, ~0.75 GB per marker), not vendored -- copy/bind-mount your own, see docs/installation.md; optional for the same reason as NM_COMBAT_PRIORS_DIR above (a container build-time 'preflight --all' cannot see a not-yet-mounted external asset) -- nm_4_normative.sh checks it explicitly at run time"
 "b02b0.cnf|datafile|FSL|6.0.7.7|-|d02|required|\$FSLDIR/etc/flirtsch/b02b0.cnf; topup config"
-"NM_SYNB0_SIF|datafile|external|3.1|-|d02|optional|not vendored; ~11 GB image, host-only"
-"NM_FS_LICENSE|datafile|external|-|-|d02|optional|per-user FreeSurfer license; not redistributable"
 )
 
 # ---------------------------------------------------------------------------

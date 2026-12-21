@@ -214,14 +214,11 @@ name ends in `.zarr`) for every marker, about 0.75 GB per marker.
 `/opt/nm_priors/models_v03.zarr` (from the priors image). Not bundled.
 ```
 
-```{envvar} NM_SYNB0_SIF
-The SynB0-DISCO v3.1 Apptainer image. Default: `<NM_ROOT>/external/synb0-disco_v3.1.sif`.
-Not bundled; only the SynB0 route of step 0 needs it.
-```
-
-```{envvar} NM_FS_LICENSE
-A FreeSurfer license file, mounted into the SynB0 container. Default:
-`<NM_ROOT>/external/freesurfer_license.txt`. Not bundled.
+```{envvar} NM_SYNB0_DIR
+The folder of Neurodesk's Synb0-DisCo port: `sdc/` (the port) and `models/`
+(its model files). Only the `synb0` route of step 0 needs it. Default:
+`<NM_ROOT>/container/_synb0`, which `container/build.sh synb0` assembles; in
+the container, `/opt/synb0`.
 ```
 
 ## DWI reconstruction (step 0)
@@ -436,6 +433,13 @@ Stage a05, OD mean inside the mask, lower bound. Default `0.20` (measured
 
 ```{envvar} NM_QC_OD_MEAN_MAX
 Upper bound. Default `0.65`.
+```
+
+```{envvar} NM_QC_SYNB0_DICE_MIN
+Stage d02, `synb0` route: the lowest Dice overlap of the T1 brain mask,
+carried to the network's 2.5 mm grid, with the template's brain. Below it the
+T1-to-MNI affine may have failed, and the field with it. Default `0.85`, the
+port's own threshold.
 ```
 
 ```{envvar} NM_QC_EDDY_MOT_ABS_MAX

@@ -10,7 +10,7 @@ with 8 threads.
 | CPU | 2 × AMD EPYC 9655 (Zen 5, 96 cores each); SMT off |
 | memory | 755 GiB |
 | GPU | none (eddy and SynthSeg run on the CPU) |
-| runtime | the VoxNorm container; the SynB0 route on the host, as the container has no SynB0 |
+| runtime | the VoxNorm container |
 | storage | shared network filesystem for inputs, outputs and temporary files |
 | cores | each step pinned to 8 cores of one socket, alone on the node |
 | threads | `NM_NTHREADS=8`; `--nthreads 8` (step 0), `--cores 8` (step 2), `--n-jobs 8` (step 4); ComBat at its default `--jobs 1` |
@@ -24,17 +24,19 @@ the most possible.
 
 One session, 121 volumes, two shells.
 
-| stage | topup route | | | SynB0 route | | |
+| stage | `topup` route | | | `synb0` route | | |
 |---|---|---|---|---|---|---|
 | | wall | peak memory | mean cores | wall | peak memory | mean cores |
-| d01 prepare | 21 s | 0.6 GB | 1.2 | 18 s | 0.6 GB | 0.9 |
-| d02 fieldmap | 41 s | 0.3 GB | 3.3 | 11.4 min | 19.2 GB | 1.2 |
-| d03 eddy | 34.5 min | 3.9 GB | 5.8 | 34.9 min | 3.8 GB | 5.9 |
-| d04 DTI | 13 s | 0.9 GB | 1.1 | 13 s | 0.8 GB | 0.9 |
-| d05 NODDI | 89 s | 2.2 GB | 1.0 | 80 s | 2.2 GB | 1.0 |
-| **total** | **37 min** | **3.9 GB** | | **48 min** | **19.2 GB** | |
+| d01 prepare | 21 s | 0.6 GB | 1.2 | 18 s | 0.6 GB | 1.0 |
+| d02 fieldmap | 41 s | 0.3 GB | 3.3 | 4.0 min | 7.6 GB | 2.1 |
+| d03 eddy | 34.5 min | 3.9 GB | 5.8 | 34.8 min | 3.9 GB | 5.8 |
+| d04 DTI | 13 s | 0.9 GB | 1.1 | 13 s | 0.9 GB | 1.1 |
+| d05 NODDI | 89 s | 2.2 GB | 1.0 | 79 s | 2.2 GB | 1.0 |
+| **total** | **37 min** | **3.9 GB** | | **41 min** | **7.6 GB** | |
 
-d05 runs AMICO on one thread whatever `--nthreads` is.
+d05 runs AMICO on one thread whatever `--nthreads` is. On the `synb0` route,
+d02 also prepares the T1 (SynthStrip, N4, denoising) that step 1 reuses, so
+step 1's a01 is shorter after it.
 
 ## Step 1: anatomy
 

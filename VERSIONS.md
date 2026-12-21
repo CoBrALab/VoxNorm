@@ -52,9 +52,9 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 | `ANTSUseDeformationFieldToGetAffineTransform` | 2.6.2 | a04 |  |
 | `ConvertTransformFile` | 2.6.2 | a01,a02,a03,prep_it | Greedy affines to ITK .mat; identity affine placeholder (intermediate-template branch) |
 | `CreateJacobianDeterminantImage` | 2.6.2 | a04 | log=1 is a natural log |
-| `DenoiseImage` | 2.6.2 | a01,a02,a04,a05 | output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996) |
-| `ImageMath` | 2.6.2 | a01,a02,a04,a05 |  |
-| `N4BiasFieldCorrection` | 2.6.2 | a01 |  |
+| `DenoiseImage` | 2.6.2 | a01,a02,a04,a05 | also d02 on the synb0 route (checked by nm_0_dwi.sh); output differs slightly between ANTs versions (2.6.2 vs 2.6.5: r 0.999996) |
+| `ImageMath` | 2.6.2 | a01,a02,a04,a05 | also d02 on the synb0 route (checked by nm_0_dwi.sh) |
+| `N4BiasFieldCorrection` | 2.6.2 | a01 | also d02 on the synb0 route (checked by nm_0_dwi.sh) |
 | `ResampleImage` | 2.6.2 | a02,n02 |  |
 | `ThresholdImage` | 2.6.2 | a02,a05 |  |
 
@@ -68,7 +68,7 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 | `eddy_quad` _(optional)_ | 6.0.7.7 | d03 | writes qc/dwi/eddy.json; d03 tolerates its failure by design |
 | `fslmaths` | 6.0.7.7 | d02 |  |
 | `fslmerge` | 6.0.7.7 | d01 |  |
-| `fslreorient2std` | 6.0.7.7 | a01 | axis permutation only, no resampling |
+| `fslreorient2std` | 6.0.7.7 | a01 | also d02 on the synb0 route (checked by nm_0_dwi.sh); axis permutation only, no resampling |
 | `fslroi` | 6.0.7.7 | d01,d03 | also replaces MRtrix mrgrid pad |
 | `fslselectvols` | 6.0.7.7 | d04,d05 |  |
 | `fslval` | 6.0.7.7 | d01 |  |
@@ -79,7 +79,7 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 
 | tool | version | needed by stages | notes |
 |---|---|---|---|
-| `synthstrip` | 1.8 | a01 | no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question |
+| `synthstrip` | 1.8 | a01 | also d02 on the synb0 route (checked by nm_0_dwi.sh); no --version flag. In the container: the 1.8 image's script and --no-csf model, run by the Python 3.10 seg venv (env/requirements_seg.txt). Weight redistribution license is an open question |
 
 ### FreeSurfer
 
@@ -100,6 +100,18 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 |---|---|---|---|
 | `greedy` _(container only)_ | 1.3.0-alpha | a01,a02,a03,prep_it | the binary copied out of NM_GREEDY_SIMG at base-build time |
 
+### Node.js
+
+| tool | version | needed by stages | notes |
+|---|---|---|---|
+| `node` _(optional)_ | 24.15.0 | d02 | runs the Synb0-DisCo port (src/dwi/d02_estimate_fieldmap.mjs); synb0 route only, which nm_0_dwi.sh checks before it starts |
+
+### neurodesk
+
+| tool | version | needed by stages | notes |
+|---|---|---|---|
+| `NM_SYNB0_DIR` _(optional)_ | @neurodesk/sdc 0.8.20261220 (neurodesk/webapps@53068cbfe) | d02 | sdc/ (the port, pnpm deploy) and models/ (5 ONNX folds of Synb0-DisCo v3.1 and 3 MNI 2009c images, SHA-256 pinned by the port); assembled by container/build.sh, at /opt/synb0 in the container |
+
 ### system
 
 | tool | version | needed by stages | notes |
@@ -107,7 +119,7 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 | `flock` | - | prep_it | util-linux; guards nm_prep_intermediate_template.sh against two prep runs racing the same template |
 | `bc` | 1.07.1 | a04,a05 | nm_denoise's scale factor |
 | `uv` _(optional)_ | 0.8.21 |  | build-time only; needed to create the venvs |
-| `apptainer` _(host only)_ | 1.5.3 | a01,a02,a03,d02,prep_it | runs SynthSeg (a01), Greedy (a01, a02, a03, prep_it) and SynB0 (d02, SynB0 route only). Build images with modules unloaded (see container/build.sh) |
+| `apptainer` _(host only)_ | 1.5.3 | a01,a02,a03,prep_it | runs SynthSeg (a01) and Greedy (a01, a02, a03, prep_it). Build images with modules unloaded (see container/build.sh) |
 
 ## 4. Python environments
 

@@ -337,8 +337,9 @@ nm_dwi_subset_gradients() {
 # --- Misc -----------------------------------------------------------------
 
 # Renders qc/dwi/<kind>.png -- one row per marker, via dwi_render_qc.py --
-# over d03's fitting mask. Called at the end of d04 (kind "dti") and d05
-# ("noddi"), only once their maps exist.
+# over d03's fitting mask, or the mask given with --mask=. Called at the end
+# of d04 (kind "dti") and d05 ("noddi"), only once their maps exist, and of
+# d02 on the synb0 route ("field", over d02's eddy mask).
 #
 # Non-fatal by design, like d03's eddy_quad: a QC picture that failed to render
 # is not a reason to throw away a good fit. A failure is a WARNING here and a
@@ -347,10 +348,15 @@ nm_dwi_subset_gradients() {
 #
 # Activates the DWI venv (matplotlib), so call it last in a stage.
 #
-# Usage: nm_dwi_qc_montage <tp_root> <dti|noddi> <MARKER=map.nii.gz> [...]
+# Usage: nm_dwi_qc_montage <tp_root> <dti|noddi|field> [--mask=<mask>] <MARKER=map.nii.gz> [...]
 nm_dwi_qc_montage() {
   local root=$1 kind=$2
+  local mask="${NM_D_EDDY}/b0_brain_mask.nii.gz"
   shift 2
+  if [[ "${1:-}" == --mask=* ]]; then
+    mask=${1#--mask=}
+    shift
+  fi
   local out="${NM_D_QC_DWI}/${kind}.png"
   local partial="${out%.png}.partial.png"
   local tp id title
@@ -365,7 +371,7 @@ nm_dwi_qc_montage() {
   if nm_activate_venv dwi \
     && "${NM_PYTHON}" "${NM_SRC_DIR}/dwi/dwi_render_qc.py" \
       --out "${partial}" \
-      --mask "${NM_D_EDDY}/b0_brain_mask.nii.gz" \
+      --mask "${mask}" \
       --title "${title}" \
       "$@"; then
     mv -f "${partial}" "${out}"

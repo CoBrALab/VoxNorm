@@ -140,6 +140,8 @@ fixed thread count as between 1 and 4 threads (see
 ```{option} --force
 Reprocess every stage from scratch, and accept an input file that differs
 from the one an earlier run recorded in `logs/inputs.tsv`.
+Also reruns the T1 preparation (`anat/t1/`)
+that step 0 may have done.
 ```
 
 ```{option} -h, --help

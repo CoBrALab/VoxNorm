@@ -17,6 +17,9 @@
 #   _synthseg/    mri_synthseg script, LUT and the two models a01 uses
 #   _synthstrip/  mri_synthstrip script and its --no-csf model
 #   _greedy/      the greedy binary
+# and assembles a fourth (build.sh synb0):
+#   _synb0/       Neurodesk's port of Synb0-DisCo (sdc/) and its model files
+#                 (models/), for d02's synb0 route; copied in as _synb0.tar
 
 # =============================================================================
 Bootstrap: docker
@@ -35,7 +38,7 @@ Stage: build
     apt-get update
     # build-essential: surfa (SynthSeg/SynthStrip) has no Python 3.10 wheel and
     # compiles from source. It stays in this stage.
-    apt-get install -y --no-install-recommends ca-certificates curl unzip bzip2 git build-essential
+    apt-get install -y --no-install-recommends ca-certificates curl unzip bzip2 xz-utils git build-essential
 
     # A fresh work folder: /tmp can keep files from an earlier build attempt.
     W=$(mktemp -d)
@@ -87,9 +90,24 @@ Stage: build
     find /opt/fsl -name '*.a' -delete
     find /opt/fsl -name '__pycache__' -type d -prune -exec rm -rf {} +
 
+    # --- Node.js 24 (the Synb0-DisCo port, d02's synb0 route) ----------------
+    # Only the node binary and its licence; the port brings its own modules.
+    cd "${W}"
+    NODE=node-v24.15.0-linux-x64
+    curl -fsSL -o "${NODE}.tar.xz" "https://nodejs.org/dist/v24.15.0/${NODE}.tar.xz"
+    curl -fsSL https://nodejs.org/dist/v24.15.0/SHASUMS256.txt | grep " ${NODE}.tar.xz\$" | sha256sum -c -
+    tar -xJf "${NODE}.tar.xz"
+    mkdir -p /opt/node/bin
+    cp "${NODE}/bin/node" /opt/node/bin/
+    cp "${NODE}/LICENSE" /opt/node/
+
     # --- uv and the managed Pythons every venv is bound to --------------------
     curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="${W}/uvbin" sh
     export UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_CACHE_DIR="${W}/uvcache"
+    # uv starts threads per core; on a many-core login node with a per-user
+    # thread limit, git fetch then cannot start its own.
+    export RAYON_NUM_THREADS=4 UV_CONCURRENT_DOWNLOADS=4 UV_CONCURRENT_BUILDS=2 \
+      UV_CONCURRENT_INSTALLS=4 TOKIO_WORKER_THREADS=4
     "${W}/uvbin/uv" python install 3.10 3.12
 
     # --- pipeline venv (Python 3.12): DWI, matrices, ComBat, normative ------
@@ -121,6 +139,7 @@ Stage: final
 %files from build
     /opt/ants
     /opt/fsl
+    /opt/node
     /opt/uv
     /opt/venvs
 
@@ -131,6 +150,8 @@ Stage: final
     _greedy/greedy                              /opt/greedy/bin/greedy
     _synthseg                                   /opt/synthseg
     _synthstrip                                 /opt/synthstrip
+    # A tar file, unpacked in %post, so the pnpm symlinks stay links.
+    _synb0.tar                                  /opt/synb0.tar
 
 %labels
     org.opencontainers.image.title        VoxNorm-base
@@ -140,6 +161,8 @@ Stage: final
     greedy                                1.3.0-alpha (ITK-SNAP 4.4.0)
     synthstrip                            1.8
     synthseg                              FreeSurfer 8.2.0
+    node                                  24.15.0
+    synb0                                 @neurodesk/sdc 0.8.20261220 (neurodesk/webapps 53068cbfe), Synb0-DisCo v3.1 folds
 
 %post
     set -eu
@@ -159,15 +182,19 @@ Stage: final
       > /usr/local/bin/mri_synthseg
     printf '#!/bin/sh\nexport FREESURFER_HOME=/opt/synthstrip\nexec /opt/venvs/seg/bin/python -I /opt/synthstrip/mri_synthstrip "$@"\n' \
       > /usr/local/bin/synthstrip
+    mkdir -p /opt/synb0
+    tar -C /opt/synb0 --no-same-owner -xf /opt/synb0.tar
+    rm /opt/synb0.tar
     chmod 755 /usr/local/bin/mri_synthseg /usr/local/bin/synthstrip /opt/greedy/bin/greedy
     chmod -R a+rX /opt
 
 %environment
     export FSLDIR="/opt/fsl"
     export FSLOUTPUTTYPE="NIFTI_GZ"
-    export PATH="/opt/ants/bin:/opt/greedy/bin:${FSLDIR}/bin:${PATH}"
+    export PATH="/opt/ants/bin:/opt/greedy/bin:/opt/node/bin:${FSLDIR}/bin:${PATH}"
     export ANTSPATH="/opt/ants/bin"
     export NM_SYNTHSEG_PYTHON="/opt/venvs/seg/bin/python"
+    export NM_SYNB0_DIR="/opt/synb0"
     export TF_CPP_MIN_LOG_LEVEL=3
     export NM_IN_CONTAINER=1
     # FSL's Python scripts run without -I: keep ~/.local packages out.
@@ -201,6 +228,11 @@ Stage: final
     test -f /opt/fsl/etc/flirtsch/b02b0.cnf || { echo "FATAL: b02b0.cnf missing"; exit 1; }
     greedy -version >/dev/null
     N4BiasFieldCorrection --version >/dev/null
+    # The Synb0-DisCo port: node runs, the port and ONNX Runtime import.
+    # (The thin layer checks the model files with d02_estimate_fieldmap.mjs --check.)
+    node -e "Promise.all([import(\"/opt/synb0/sdc/src/synb0/pipeline.js\"), import(\"/opt/synb0/sdc/node_modules/onnxruntime-node/dist/index.js\")]).then(() => console.log(\"node\", process.version, \"and the Synb0-DisCo port load\"))" \
+      || { echo "FATAL: the Synb0-DisCo port does not load"; exit 1; }
+    test -f /opt/synb0/models/fold5.onnx || { echo "FATAL: Synb0-DisCo models missing"; exit 1; }
     /opt/venvs/seg/bin/python -I -c "import tensorflow, torch, surfa, nibabel, scipy"
     MPLCONFIGDIR=$(mktemp -d) /opt/venvs/pipeline/bin/python -I -c "import amico, dipy, pcntoolkit, pandas, pyarrow, nibabel, matplotlib, zarr"
     # mri_synthstrip -h exits 1 after its help text: check the text instead.

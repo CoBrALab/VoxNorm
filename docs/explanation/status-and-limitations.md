@@ -46,13 +46,15 @@ and compare it with its native original.
   with `IntendedFor` and the opposite phase encoding is used for `topup`.
   Other fieldmap types (phase-difference, magnitude) are not read.
 - **No example dataset is bundled.** A first run uses your own data.
+- **Without a reverse scan, some distortion remains.** The `synb0` route's
+  field has about a quarter less amplitude than the `topup` field of the
+  same session. Use a reverse scan where you have one. See
+  [DWI distortion correction](dwi-distortion-correction.md).
 
 ## Container
 
-- **Step 0 (`topup` route) runs in the container, but its output has not
+- **Step 0 runs in the container, but its output has not
   been compared with a host install.** Steps 1 to 4 have been compared with
   a host install on one cluster. Steps 2 to 4 gave
   identical output. Step 1 agreed as closely as two host runs agree with
   each other.
-- **The SynB0-DISCO route of step 0 runs only on the host** (see
-  [Installation](../installation.md)).

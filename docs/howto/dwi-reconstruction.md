@@ -3,7 +3,7 @@
 Step 0, `voxnorm dwi`, turns one subject/timepoint of raw
 diffusion data into the five maps step 1 consumes, reproducing the UK Biobank
 diffusion processing the normative models were trained on: susceptibility
-correction (`topup` or SynB0-DISCO), `eddy`, a tensor fit, and a NODDI fit.
+correction (`topup` or Synb0-DisCo), `eddy`, a tensor fit, and a NODDI fit.
 
 Skip this step entirely if you already have FA, MD and (optionally) ICVF,
 ISOVF and OD maps from your own pipeline. Step 1 accepts them directly.
@@ -32,16 +32,14 @@ a later run gets a different file for the same input, it stops and asks for
 | situation | route | extra requirement |
 |---|---|---|
 | a reverse phase-encoded series is in use | real FSL `topup` | its direction (from the sidecar, or `--pe-dir-rev`) |
-| none | SynB0-DISCO | a T1 (`anat/*_T1w`, or `--t1`), the SynB0 image and a FreeSurfer license (see [External assets](../installation.md#external-assets)) |
+| none | Synb0-DisCo (Neurodesk's port) | a T1 (`anat/*_T1w`, or `--t1`); on a native install, also Node.js and the port's folder (see [External assets](../installation.md#external-assets)) |
 
 In BIDS mode, a reverse series is a second `dwi/` series with the opposite
 phase-encoding direction, or a b0-only `fmap/*_epi` fieldmap whose
 `IntendedFor` names the DWI series (see [BIDS input rules](../reference/bids.md)).
-`--no-rev` ignores it and forces SynB0. In flag
-mode, the route is `topup` when you give `--dwi-rev`, and SynB0 otherwise. The run
-announces which route it took. The SynB0 route is refused inside the VoxNorm
-container; run step 0 for those subjects on a
-[native install](../installation.md#route-2-native-install). Why `topup` is preferred:
+`--no-rev` ignores it and forces the `synb0` route. In flag
+mode, the route is `topup` when you give `--dwi-rev`, and `synb0` otherwise. The run
+announces which route it took. Both routes run in the VoxNorm container. Why `topup` is preferred:
 [DWI distortion correction](../explanation/dwi-distortion-correction.md).
 
 ## Phase-encoding direction must be right
@@ -132,7 +130,7 @@ failure. The closing message only lists step-1 flags for maps that exist.
 | stage | script | what it does |
 |---|---|---|
 | `d01` | `d01_prepare_dwi.sh` | normalize inputs, pad to an even slice count, detect shells, extract b0s, write `acqparams.txt`/`index.txt` |
-| `d02` | `d02_estimate_fieldmap.sh` | `topup` or SynB0-DISCO; tight brain mask for `eddy` |
+| `d02` | `d02_estimate_fieldmap.sh` | `topup`, or Synb0-DisCo on the T1 that step 1 also uses; tight brain mask for `eddy`; on the `synb0` route, `qc/dwi/field.png` |
 | `d03` | `d03_run_eddy.sh` | `eddy_cpu`, looser brain mask for fitting, `eddy_quad` QC |
 | `d04` | `d04_fit_dti.sh` | `dtifit` on b0 + one shell → `dti_FA`, `dti_MD` |
 | `d05` | `d05_fit_noddi.sh` | AMICO NODDI on the multi-shell subset → `noddi_ICVF`, `noddi_ISOVF`, `noddi_OD` |
