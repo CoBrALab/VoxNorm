@@ -71,9 +71,14 @@ def main():
     bval = sys.argv[4]
     bvec = sys.argv[5]
     shells = [float(b) for b in sys.argv[6].split(",")]
-    nthreads = int(sys.argv[7]) if len(sys.argv) == 8 else 1
-    if nthreads < 1:
-        raise SystemExit(f"Error: <nthreads> must be a positive integer, got {sys.argv[7]}")
+    nthreads = 1
+    if len(sys.argv) == 8:
+        try:
+            nthreads = int(sys.argv[7])
+        except ValueError:
+            nthreads = 0
+        if nthreads < 1:
+            raise SystemExit(f"Error: <nthreads> must be a positive integer, got '{sys.argv[7]}'")
 
     # DIPY reads DIPY_HOME when it is imported, so set it before importing amico.
     if not os.environ.get("DIPY_HOME"):

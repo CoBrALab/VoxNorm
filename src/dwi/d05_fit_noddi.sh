@@ -46,6 +46,9 @@ tmpdir=$(mktemp -d -p "${NM_TMPDIR_ROOT}")
 trap 'rm -rf "${tmpdir}"' EXIT
 
 nm_setup_env
+# Validates <nthreads> and sets OMP_NUM_THREADS from it, so the BLAS pools
+# outside AMICO's fit match the requested count on a standalone run too.
+nm_set_nthreads "${nthreads}" || exit 1
 nm_require_outputs d05 \
   "${eddydir}/dwi.nii.gz" \
   "${eddydir}/dwi.eddy_rotated_bvecs" \
