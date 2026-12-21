@@ -11,7 +11,7 @@
 #     --out <DIR> [any flag-mode option below, to override what BIDS gives]
 #
 #   The DWI series, bval/bvec, phase-encoding direction (PhaseEncodingDirection),
-#   readout time (TotalReadoutTime), reverse scan and (SynB0 route) T1w are
+#   readout time (TotalReadoutTime), reverse scan and (synb0 route) T1w are
 #   read from the dataset by src/lib/lib_bids.sh + nm_bids.py; output
 #   goes to <OUT>/sub-<label>/ses-<label>/. --no-rev ignores the reverse scan.
 #
@@ -25,7 +25,7 @@
 #     [--dti-shell <b>] [--noddi-shells <b,b,b>] [--min-shell-dirs <n>] \
 #     [--b0-threshold <b>] [--nthreads <n>] [--force]
 #
-#   Route: topup if --dwi-rev is given, SynB0 (needs --t1) otherwise.
+#   Route: topup if --dwi-rev is given, synb0 (Synb0-DisCo; needs --t1) otherwise.
 #   A --dwi-rev without --bval-rev/--bvec-rev is a b0-only reverse scan (a
 #   spin-echo fieldmap, e.g. BIDS fmap/*_epi): its first volume is used.
 
@@ -78,7 +78,7 @@ Inputs:
   --dwi-rev, --bval-rev, --bvec-rev, --pe-dir-rev
                              reverse series -> topup route; omit --bval-rev and
                              --bvec-rev for a b0-only reverse scan (fieldmap)
-  --t1                       T1 for the SynB0 route (no reverse series)
+  --t1                       T1 for the synb0 route (no reverse series)
 
 Outputs:
   --out DIR                  <DIR>/<ID>/<TP>/dwi/dti/dti_{FA,MD}.nii.gz
@@ -155,7 +155,7 @@ if [[ -n "${_bids}" ]]; then
      || ! nm_bids_fill_dwi "${_bids}" "${_id}" "${_timepoint}" "${_no_rev}"; then
     exit 1
   fi
-  # SynB0 needs a T1w; the topup route never reads one.
+  # Synb0-DisCo needs a T1w; the topup route never reads one.
   if [[ -z "${_dwi_rev}" ]] && ! nm_bids_fill_anat "${_bids}" "${_id}" "${_timepoint}" t1; then
     exit 1
   fi
@@ -200,6 +200,8 @@ fi
 export NM_DWI_B0_THRESHOLD="${_b0_threshold}"
 
 nm_setup_env
+# --nthreads for every stage and the tools it starts (OpenMP, ITK).
+nm_set_nthreads "${_nthreads}" || exit 1
 # Fail fast if a required tool/template is missing.
 nm_preflight --stages d01,d02,d03,d04,d05 --quiet || exit 1
 # --- Validate arguments ----------------------------------------------------
@@ -258,7 +260,7 @@ if [[ "${route}" == "topup" ]]; then
       echo "  If it is the anatomical opposite of --pe-dir ${_pe_dir}, that is:" >&2
       echo "    --pe-dir-rev ${opposite}" >&2
     fi
-    echo "  To use SynB0-DISCO instead, omit --dwi-rev (flag mode) or pass --no-rev (--bids mode)." >&2
+    echo "  To use Synb0-DisCo instead, omit --dwi-rev (flag mode) or pass --no-rev (--bids mode)." >&2
     exit 1
   fi
 
@@ -285,10 +287,10 @@ if [[ "${route}" == "topup" ]]; then
     fi
   done
 else
-  # SynB0 preflight, done up front rather than an hour into the run.
+  # synb0-route checks, done up front rather than an hour into the run.
   if [[ -z "${_t1}" ]]; then
     echo "Error: no reverse phase-encoding scan is available, so distortion correction" >&2
-    echo "       falls back to SynB0-DISCO, which needs an anatomical image: pass --t1" >&2
+    echo "       falls back to Synb0-DisCo, which needs an anatomical image: pass --t1" >&2
     echo "       (in --bids mode, the session has no anat/*_T1w image)." >&2
     exit 1
   fi
@@ -296,44 +298,32 @@ else
     echo "Error: --t1 file not found: $(nm_rel "${_t1}")" >&2
     exit 1
   fi
-  # The SynB0 route cannot run inside the VoxNorm container: it shells out to
-  # its own ~11 GB Apptainer image, and nesting containers needs privileges
-  # that are not available. Refuse HERE, before any work
-  if [[ "${NM_ENV_MODE:-}" == "container" ]]; then
-    echo "Error: the SynB0 distortion-correction route is not available inside the" >&2
-    echo "VoxNorm container. SynB0-DISCO ships as its own Apptainer image." >&2
-    echo "To install SynB0-DISCO, follow the steps here https://github.com/MASILab/Synb0-DISCO" >&2
-    echo "" >&2
-    echo "This subject has no reverse phase-encoded scan, so it needs SynB0. Two ways" >&2
-    echo "forward:" >&2
-    echo "" >&2
-    echo "  1. Run nm_0_dwi.sh on the HOST for this subject, then feed" >&2
-    echo "     its dti_*/noddi_* outputs into the containerized step 1 (nm_1_anat.sh)." >&2
-    echo "     Only stage d02 needs SynB0; everything downstream is containerized." >&2
-    echo "" >&2
-    echo "  2. Supply a reverse phase-encoded scan (--dwi-rev). The topup route is fully" >&2
-    echo "     containerized and is the better correction where you have the data." >&2
-    echo "" >&2
-    echo "See external/README_SYNB0.md and container/README.md." >&2
+  # Checked HERE, before any work: preflight lists node and NM_SYNB0_DIR as
+  # optional, since only this route needs them.
+  if ! command -v node >/dev/null 2>&1; then
+    echo "Error: the synb0 route runs Neurodesk's port of Synb0-DisCo under Node.js," >&2
+    echo "  and no 'node' is on PATH. Install Node.js 24 (see docs/installation.md)," >&2
+    echo "  or run this subject in the VoxNorm container, which includes it." >&2
     exit 1
   fi
-
-  if [[ ! -f "${NM_SYNB0_SIF}" ]]; then
-    echo "Error: SynB0-DISCO container image not found: $(nm_rel "${NM_SYNB0_SIF}")" >&2
-    echo "  This subject has no reverse phase-encoding scan, so the SynB0 route is required." >&2
-    echo "  Fetch the image with:" >&2
-    echo "    apptainer pull $(nm_rel "${NM_SYNB0_SIF}") docker://leonyichencai/synb0-disco:v3.1" >&2
-    echo "  or point NM_SYNB0_SIF at an existing copy. See external/README_SYNB0.md." >&2
-    exit 1
-  fi
-  if [[ ! -f "${NM_FS_LICENSE}" ]]; then
-    echo "Error: FreeSurfer license not found: $(nm_rel "${NM_FS_LICENSE}")" >&2
-    echo "  SynB0-DISCO requires one. Register (free) at" >&2
-    echo "    https://surfer.nmr.mgh.harvard.edu/registration.html" >&2
-    echo "  and save the license text to that path, or point NM_FS_LICENSE at it." >&2
-    echo "  See external/README_SYNB0.md." >&2
-    exit 1
-  fi
+  # The T1 preparation step 1 shares (anat_prepare_t1.sh): preflight lists
+  # its tools under a01 only, so the topup route does not need them.
+  for tool in fslreorient2std ImageMath synthstrip N4BiasFieldCorrection DenoiseImage; do
+    if ! command -v "${tool}" >/dev/null 2>&1; then
+      echo "Error: the synb0 route prepares the T1 as step 1 does, and '${tool}'" >&2
+      echo "  is not on PATH. Run bin/nm_preflight.sh --stages a01 for the details, or" >&2
+      echo "  run this subject in the VoxNorm container, which includes it." >&2
+      exit 1
+    fi
+  done
+  for f in sdc/src/synb0/pipeline.js models/fold1.onnx; do
+    if [[ ! -f "${NM_SYNB0_DIR}/${f}" ]]; then
+      echo "Error: the Synb0-DisCo port is not in NM_SYNB0_DIR ($(nm_rel "${NM_SYNB0_DIR}")):" >&2
+      echo "  ${f} is missing. container/build.sh synb0 assembles the folder" >&2
+      echo "  (see docs/installation.md); the VoxNorm container includes it." >&2
+      exit 1
+    fi
+  done
 fi
 
 # --- Advisory JSON cross-check ---------------------------------------------
@@ -404,9 +394,9 @@ fi
 
 if [[ "${readout_time_defaulted}" == "on" ]]; then
   echo "Readout time: ${_readout_time} s (default; --readout-time not given)"
-  echo "  Safe for this pipeline: topup's field is only ever consumed by eddy, and"
-  echo "  the two rescale identically, so a scaling error cancels. Pass --readout-time"
-  echo "  if you export topup_fieldcoef.nii.gz as an Hz fieldmap to other software."
+  echo "  Safe for this pipeline: the field is only ever consumed by eddy, and the"
+  echo "  two rescale identically, so a scaling error cancels. Pass --readout-time if"
+  echo "  you export the field (topup_fieldcoef.nii.gz or field_hz.nii.gz) to other software."
 else
   echo "Readout time: ${_readout_time} s"
 fi
@@ -439,7 +429,7 @@ fi
 if nm_stage_pending "${outdir}" d02 "${_force}"; then
   nm_qc_stage_begin "${outdir}" d02
   echo "Step d2. Estimate susceptibility field (${route})"
-  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d02_estimate_fieldmap.sh" "${outdir}" "${route}" "${_nthreads}" "${_t1}"
+  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d02_estimate_fieldmap.sh" "${outdir}" "${route}" "${_nthreads}" "${_t1}" "${_force}"
   nm_mark_stage_done "${outdir}" d02
   nm_qc_stage_end "${outdir}" d02 || true
 else

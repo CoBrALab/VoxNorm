@@ -129,17 +129,16 @@ export NM_GREEDY_SIMG
 : "${NM_DWI_VENV:=${NM_ROOT}/env/.venv}"
 export NM_DWI_VENV
 
-# SynB0-DISCO — only needed for subjects with NO reverse-phase-encoding
-# acquisition (nm_0_dwi.sh routes to real topup whenever a
-# reverse scan is available, and only falls back to SynB0 otherwise).
+# Synb0-DisCo — only needed for subjects with NO reverse-phase-encoding
+# acquisition (nm_0_dwi.sh routes to real topup whenever a reverse scan is
+# available, and only falls back to Synb0-DisCo otherwise).
 #
-# Not vendored: an ~11 GB container image plus a per-user FreeSurfer license
-# that cannot be redistributed. See external/README_SYNB0.md — the pipeline
-# refuses to start the SynB0 route with setup instructions if either of these
-# paths is missing, rather than failing an hour into processing.
-: "${NM_SYNB0_SIF:=${NM_ROOT}/external/synb0-disco_v3.1.sif}"
-: "${NM_FS_LICENSE:=${NM_ROOT}/external/freesurfer_license.txt}"
-export NM_SYNB0_SIF NM_FS_LICENSE
+# d02 runs Neurodesk's port of Synb0-DisCo (@neurodesk/sdc) under Node. This
+# folder holds the port (sdc/) and its model files (models/), as
+# container/build.sh assembles them. Inside the container it is /opt/synb0;
+# on the host, point it at a copy of container/_synb0.
+: "${NM_SYNB0_DIR:=${NM_ROOT}/container/_synb0}"
+export NM_SYNB0_DIR
 
 # Default EPI total readout time, in seconds, used when --readout-time is not
 # given. Overridable per-run via --readout-time / --readout-time-rev.
@@ -201,8 +200,8 @@ export NM_DWI_BET_F_TOPUP NM_DWI_BET_F_EDDY
 export NM_COMBAT_VENV
 
 # Not vendored (298 MB of JSON, one prior per marker/voxel-chunk) -- an
-# external asset like external/synb0-disco_v3.1.sif, bind-mounted rather
-# than copied into the container image. nm_preflight checks this path
+# external asset, bind-mounted rather than copied into the container
+# image. nm_preflight checks this path
 # exists (kind=datafile), so a missing priors dir fails fast.
 # Default: the UKB SynthSeg-family priors under data/priors/.
 : "${NM_COMBAT_PRIORS_DIR:=${NM_DATA_DIR}/priors/synthseg_mincprep/combat_priors}"
@@ -382,6 +381,13 @@ source "${NM_LIB_DIR}/lib_intermediate_template.sh"
 : "${NM_QC_OD_MEAN_MIN:=0.20}"            # 0.398 / 0.421 / 0.430 (n=11)
 : "${NM_QC_OD_MEAN_MAX:=0.65}"
 
+# --- Stage d02: Synb0-DisCo (synb0 route) ----------------------------------
+# The port's registration check: the Dice overlap of the T1 brain mask,
+# carried to the network's 2.5 mm grid, with the template's brain. Below
+# this the T1-to-MNI affine may have failed, and the field with it. 0.85 is
+# the port's own threshold.
+: "${NM_QC_SYNB0_DICE_MIN:=0.85}"
+
 # --- Stage d03: eddy --------------------------------------------------------
 # eddy_quad already computes these on every DWI run and nothing had ever read
 # them. Measured across the two real DWI subjects: qc_mot_abs 0.56 and 0.95,
@@ -401,4 +407,5 @@ export NM_QC \
        NM_QC_MD_MEAN_MIN NM_QC_MD_MEAN_MAX \
        NM_QC_ISOVF_MEAN_MIN NM_QC_ISOVF_MEAN_MAX \
        NM_QC_OD_MEAN_MIN NM_QC_OD_MEAN_MAX \
+       NM_QC_SYNB0_DICE_MIN \
        NM_QC_EDDY_MOT_ABS_MAX NM_QC_EDDY_MOT_REL_MAX NM_QC_EDDY_OUTLIERS_MAX

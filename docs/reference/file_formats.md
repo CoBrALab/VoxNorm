@@ -67,11 +67,11 @@ Every subject/timepoint gets its own tree at `<OUT>/<ID>/<TIMEPOINT>/`; with
 ```text
 <OUT>/<ID>/<TIMEPOINT>/
 ├── dwi/                    step 0 only
-│   ├── topup/              b0s, acqparams.txt, index.txt, topup's own output
+│   ├── topup/              b0s, acqparams.txt, index.txt, the field (topup's output, or field_hz.nii.gz)
 │   ├── eddy/               eddy's corrected series + the DTI/NODDI fitting mask
 │   ├── dti/                dti_FA.nii.gz, dti_MD.nii.gz, dtifit's other outputs
 │   └── noddi/              noddi_ICVF/ISOVF/OD.nii.gz + AMICO's raw output
-├── anat/                step 1 only
+├── anat/                step 1 (and anat/t1/ from step 0 on the synb0 route)
 │   ├── t1/                 T1 preprocessing intermediates
 │   ├── fa/                 FA preprocessing intermediates
 │   ├── registration/       transforms in ANTs formats (.mat, Warp/InverseWarp) and 1 mm Jacobians
@@ -190,8 +190,25 @@ One line per detected shell: `<nominal_b> <n_directions>`, b0 excluded.
 ### `dwi/topup/acqparams.txt` and `index.txt`
 
 FSL's formats: two rows of `<x> <y> <z> <readout_time>` (the second row on
-the SynB0 route is the synthetic b0 with readout time 0), and one `1` per
+the `synb0` route is the synthetic b0 with readout time 0), and one `1` per
 volume of the main series.
+
+### `dwi/topup/` on the `synb0` route
+
+| file | content |
+|---|---|
+| `field_hz.nii.gz` | the susceptibility field in Hz on the b0's grid, `topup`'s model; `eddy --field` takes it |
+| `synb0_b0.nii.gz` | the synthetic undistorted b0 |
+| `b0_all_topup.nii.gz` | `b0_main.nii.gz` corrected with the field (the same name as the corrected b0 pair on the `topup` route) |
+| `t1_mask_mindgrab.nii.gz` | the T1 brain mask the port made (MindGrab), on the T1's grid |
+| `synb0.json` | `registration_dice` (the T1 brain against the template's brain on the network's grid), `warning`, `white_matter_peak`, `seconds`, `threads`, `phase_encoding` (the `acqparams.txt` vector and the voxel-axis code the port got), and `provenance` (the port's own record) |
+
+### `anat/t1/t1_prepare.stamp`
+
+Two lines: the SHA-256 of the T1 that `anat_prepare_t1.sh` prepared, and the
+settings of its four steps. Step 0 (`synb0` route) and step 1 reuse
+`t1_reorient`, `t1_mask_nocsf`, `t1_n4` and `t1_n4_denoise` when the stamp
+matches their T1. `--force` on either step runs the four steps again.
 
 ### `qc/<pipeline>/checks.tsv`
 
@@ -222,6 +239,10 @@ report. `qc/dwi/dti.png` (FA, MD) and `qc/dwi/noddi.png` (ICVF,
 ISOVF, OD) show one row per marker: axial, coronal and sagittal slices
 through the fitting mask, in neurological convention, on a fixed display
 range per marker (0–1, MD 0–3 × 10⁻³ mm²/s) so subjects compare directly.
+On the `synb0` route, `qc/dwi/field.png` shows the b0 before and after
+correction and the synthetic b0, on one grey range (0 to the 99th percentile
+of the first b0 in `eddy`'s mask), and the field in Hz, blue to red on a
+symmetric range (the 99th percentile of its magnitude in that mask).
 
 ## Cohort-level outputs
 

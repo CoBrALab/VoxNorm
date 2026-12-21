@@ -53,7 +53,7 @@ through it.
   T1. NMI suits two images with different contrasts.
 - The start aligns the centres of mass of the T1 brain mask and the FA brain
   mask (FA > 0). The metric is limited to the T1 brain mask.
-- The FA is the moving image, not the b0. On the SynB0 route the b0 carries
+- The FA is the moving image, not the b0. On the `synb0` route the b0 carries
   distortion that the synthetic fieldmap leaves near the brain edge; the FA
   depends more on the deep white matter.
 

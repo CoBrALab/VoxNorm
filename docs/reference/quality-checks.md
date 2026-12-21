@@ -36,6 +36,7 @@ written.
 | a05 | `fa_mean_in_mask`, `md_mean_in_mask`, `icvf_mean_in_mask`, `isovf_mean_in_mask`, `od_mean_in_mask` | each marker's mean inside `maps_UKB_mask.nii.gz` within its band (`NM_QC_<MARKER>_MEAN_MIN`/`_MAX`); one row per marker present |
 | d01 | `b0_present` | at least one b0 in the main or reverse series |
 | d01 | `reverse_grid` | topup route: the reverse b0 reached the main series' grid voxel for voxel, or resampled through the affines (value: the affines' largest offset, mm). `WARN` when the reverse series' axes turn against the main series'; `SKIP` on the synb0 route or when no b0 was found; `UNKNOWN` if the record cannot be read |
+| d02 | `synb0_registration_dice`, `field_qc_image` | `synb0` route (SKIP on the `topup` route): the port's registration check is at least {envvar}`NM_QC_SYNB0_DICE_MIN`; `qc/dwi/field.png` rendered |
 | d03 | `eddy_mot_abs`, `eddy_mot_rel`, `eddy_outliers` | `eddy_quad`'s motion (mm) and outlier (%) statistics below their thresholds; `SKIP` if `eddy_quad` did not run |
 | d04 | `dwi_shell_present` | at least one diffusion-weighted shell |
 | d05 | `noddi_shell_coverage` | at least one shell near {envvar}`NM_DWI_NODDI_SHELLS` has `--min-shell-dirs` directions |

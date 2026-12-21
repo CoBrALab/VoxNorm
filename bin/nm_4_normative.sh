@@ -209,8 +209,8 @@ nm_require_matrix_build "${_matrices}" || exit 1
 _manifest="${_manifest:-${_matrices}/manifest.tsv}"
 
 # NM_NM_PRIORS_DIR is deliberately "optional" in the dependency manifest
-# (not "required"), the same reason NM_COMBAT_PRIORS_DIR and
-# NM_SYNB0_SIF are: it is an external asset, not vendored, so a
+# (not "required"), the same reason NM_COMBAT_PRIORS_DIR is: it is an
+# external asset, not vendored, so a
 # container's build-time `preflight --all` must still pass before it can be
 # bind-mounted. Check it explicitly here instead.
 if [[ "${_mode}" != "fit" && ! -d "${_models}" ]]; then

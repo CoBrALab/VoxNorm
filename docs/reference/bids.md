@@ -28,14 +28,14 @@ VoxNorm reads `dwi/*_dwi.nii` and `dwi/*_dwi.nii.gz`. Filename entities
 | `dwi/` contains | main series | reverse series | route |
 |---|---|---|---|
 | one series, and one `fmap/*_epi` fieldmap for it with the opposite phase-encoding direction | that series | the fieldmap | `topup` |
-| one series, and no such fieldmap | that series | none | SynB0-DISCO |
+| one series, and no such fieldmap | that series | none | `synb0` (Synb0-DisCo) |
 | two series with opposite phase-encoding directions | the one with more volumes | the other one | `topup` |
 | anything else | none: the run stops | | |
 
 - The volume count is the number of entries in the series' `.bval`.
 - With an explicit `--dwi`, no series is selected from the dataset. The
   reverse series is then only what `--dwi-rev` gives.
-- `--no-rev` ignores the reverse series. The route is then SynB0-DISCO.
+- `--no-rev` ignores the reverse series. The route is then `synb0`.
 - A fieldmap is for a series when its sidecar's `IntendedFor` names the
   series: as a path relative to the subject folder
   (`dwi/sub-01_dwi.nii.gz`, `ses-1/dwi/...`) or as a `bids::` URI relative
@@ -68,7 +68,7 @@ read.
 
 | flag | file | required by |
 |---|---|---|
-| `--t1` | `anat/*_T1w.nii[.gz]` | step 1; step 0 on the SynB0 route |
+| `--t1` | `anat/*_T1w.nii[.gz]` | step 1; step 0 on the `synb0` route |
 
 More than one file for an image stops the run, unless that flag is passed
 explicitly.
@@ -101,7 +101,7 @@ flag to pass. The input lister reports the same text in its `issue` column.
 | a fieldmap for the series, and no `PhaseEncodingDirection` on the series or the fieldmap | `--dwi`, `--dwi-rev`, `--pe-dir`, `--pe-dir-rev` |
 | a subject with no `ses-` folders, and `--timepoint` is not `1` | none |
 | more than one `T1w` | `--t1` |
-| SynB0 route without a `T1w` | `--t1` |
+| `synb0` route without a `T1w` | `--t1` |
 | step 1 without `dti_FA.nii.gz` under `--dwi-out` | `--fa` |
 
 ## What a `--bids` run writes

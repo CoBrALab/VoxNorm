@@ -22,7 +22,7 @@
 #   label the sidecar's PhaseEncodingDirection maps to; readout is
 #   TotalReadoutTime (empty: stage 0 uses its default). issue explains why a
 #   session cannot run as-is (ambiguous series, no PhaseEncodingDirection,
-#   SynB0 route without a T1w, ...); fix it or pass the explicit flag it names.
+#   synb0 route without a T1w, ...); fix it or pass the explicit flag it names.
 #   complete_anat additionally needs a T1w.
 #
 #   --joblist-dwi / --joblist-anat write one nm_0_dwi.sh /
@@ -218,8 +218,8 @@ list_bids() {
   local rows sub ses dwi dwi_rev route bval pe pe_rev ro ro_rev t1 issue
   local has_b0 complete_dwi complete_anat pe_dir pe_dir_rev
   local n_total=0 n_topup=0 n_synb0=0 n_dwi=0 n_pre=0
-  local n_dwi_done=0 n_pre_done=0 n_dwi_host=0 tp_root in_container=0
-  local -a issues=() host_only=()
+  local n_dwi_done=0 n_pre_done=0 tp_root
+  local -a issues=()
 
   if ! bids=$(nm_bids_root "${bids}"); then return 1; fi
   if [[ ( -n "${jl_dwi}" || -n "${jl_pre}" ) && -z "${results}" ]]; then
@@ -237,7 +237,6 @@ list_bids() {
   dwi_cmd=$(printf '%q' "${NM_BIN_DIR}/nm_0_dwi.sh")
   pre_cmd=$(printf '%q' "${NM_BIN_DIR}/${pre_script}")
   if [[ "${NM_ENV_MODE:-}" == "container" && ( -n "${jl_dwi}" || -n "${jl_pre}" ) ]]; then
-    in_container=1
     # The runtime that set the variable runs the joblist line too.
     local sif runtime binds b_it="" b
     local -a bind_list=()
@@ -290,7 +289,7 @@ list_bids() {
     pe_dir=""; [[ -n "${pe}" ]] && pe_dir=$(nm_dwi_pe_from_bids "${pe}")
     pe_dir_rev=""; [[ -n "${pe_rev}" ]] && pe_dir_rev=$(nm_dwi_pe_from_bids "${pe_rev}")
     if [[ "${route}" == "synb0" && -z "${t1}" ]]; then
-      issue="${issue:+${issue} | }SynB0 route (no reverse scan) but no anat/*_T1w"
+      issue="${issue:+${issue} | }synb0 route (no reverse scan) but no anat/*_T1w"
     fi
     has_b0=0
     if [[ -n "${bval}" ]] && nm_dwi_first_b0 "${bval}" "${NM_DWI_B0_THRESHOLD}" > /dev/null 2>&1; then
@@ -310,10 +309,6 @@ list_bids() {
       n_dwi=$((n_dwi + 1))
       if [[ -n "${jl_dwi}" && "${force}" != "on" && -f "${tp_root}/${NM_SUBDIR_STATE}/done_d05" ]]; then
         n_dwi_done=$((n_dwi_done + 1))
-      elif [[ -n "${jl_dwi}" && "${in_container}" == 1 && "${route}" == "synb0" ]]; then
-        # Step 0 refuses the SynB0 route in the container: run it on the host.
-        n_dwi_host=$((n_dwi_host + 1))
-        host_only+=("${sub}/${ses}")
       elif [[ -n "${jl_dwi}" ]]; then
         printf '%s --bids %q --id %q --timepoint %q --out %q\n' \
           "${dwi_cmd}" "${bids}" "${sub}" "${ses}" "${results}" >> "${jl_dwi}"
@@ -337,7 +332,7 @@ list_bids() {
   done < <(tail -n +2 <<< "${rows}")
 
   echo "Wrote $(nm_rel "${out}")"
-  [[ -n "${jl_dwi}" ]] && echo "Wrote $(nm_rel "${jl_dwi}") ($((n_dwi - n_dwi_done - n_dwi_host)) commands$(skipped_note "${n_dwi_done}" "${results}"))"
+  [[ -n "${jl_dwi}" ]] && echo "Wrote $(nm_rel "${jl_dwi}") ($((n_dwi - n_dwi_done)) commands$(skipped_note "${n_dwi_done}" "${results}"))"
   [[ -n "${jl_pre}" ]] && echo "Wrote $(nm_rel "${jl_pre}") ($((n_pre - n_pre_done)) commands$(skipped_note "${n_pre_done}" "${results}"))"
   echo ""
   echo "=== Summary ==="
@@ -351,15 +346,6 @@ list_bids() {
     echo "Sessions with an issue (${#issues[@]}; left out of any joblist):"
     printf '  %s\n' "${issues[@]:0:20}"
     if ((${#issues[@]} > 20)); then echo "  ... (${#issues[@]} total, see the issue column of $(nm_rel "${out}"))"; fi
-  fi
-  if ((${#host_only[@]} > 0)); then
-    echo ""
-    echo "SynB0-route sessions left out of $(nm_rel "${jl_dwi}") (${#host_only[@]}): step 0 cannot"
-    echo "run them in the container. Run bin/nm_0_dwi.sh for them on a native install"
-    echo "(see docs/installation.md and external/README_SYNB0.md)."
-    [[ -n "${jl_pre}" ]] && echo "Their step-1 lines stay in $(nm_rel "${jl_pre}")."
-    printf '  %s\n' "${host_only[@]:0:20}"
-    if ((${#host_only[@]} > 20)); then echo "  ... (${#host_only[@]} total, dwi_route synb0 in $(nm_rel "${out}"))"; fi
   fi
 }
 

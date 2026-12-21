@@ -234,8 +234,10 @@ fi
 #
 # Row 1 is always the main series. Row 2 differs by route:
 #   topup - the reverse series, with its own direction and readout time
-#   synb0 - SynB0-DISCO's synthetic undistorted b0: same direction as the
-#           main series, readout time 0 (infinite bandwidth, no distortion)
+#   synb0 - Synb0-DisCo's synthetic undistorted b0: same direction as the
+#           main series, readout time 0 (infinite bandwidth, no distortion).
+#           The port builds these two rows itself from row 1 (d02_estimate_fieldmap.mjs),
+#           and eddy reads row 1 only (index.txt).
 pe_vec=$(nm_dwi_pe_to_vector "${pe_dir}")
 if [[ "${route}" == "topup" ]]; then
   pe_vec_rev=$(nm_dwi_pe_to_vector "${pe_dir_rev}")

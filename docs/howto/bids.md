@@ -67,13 +67,6 @@ parallel -j 4 < joblist_anat.txt
 Step 1 reads the FA, MD and NODDI maps that step 0 wrote to the same
 `results/` folder.
 
-A session with no reverse phase-encoded DWI (`dwi_route` is `synb0` in
-`inputs.tsv`) cannot run step 0 in the container. The lister in the container
-leaves these sessions out of `joblist_dwi.txt` and lists them in its summary.
-Run step 0 for those sessions on a host install (see
-[Native install](../installation.md#route-2-native-install)), then run their
-step-1 lines as usual.
-
 If some jobs fail or do not finish, run the step 1 lister command again. The
 new joblists leave out each session whose step already finished in
 `results/`. To list every ready session again, add `--force`.

@@ -4,7 +4,7 @@ VoxNorm is a set of bash and Python scripts that use established
 neuroimaging tools (ANTs, FSL, SynthStrip, SynthSeg, Greedy, PCNtoolkit).
 The Apptainer container holds all of these tools, and the rest of this
 documentation uses it. A native install, with the tools on your host, is
-also possible, and is needed only for the SynB0-DISCO route of step 0.
+also possible.
 
 ```bash
 git clone https://github.com/CoBrALab/VoxNorm.git
@@ -24,11 +24,6 @@ machine, run `grep -cw avx /proc/cpuinfo`: `0` means no AVX.
 
 ## Route 1: Apptainer container
 
-:::{warning}
-**The SynB0-DISCO route of step 0 runs only on the host.** The `topup` route
-and steps 1 to 4 run in the container.
-:::
-
 The container is two files:
 
 - `VoxNorm.sif`, the code image. It holds every tool the pipeline calls
@@ -42,12 +37,14 @@ priors.
 
 ### Build the images
 
-The base build downloads ANTs, FSL packages and Python wheels, so run it on
-a machine with internet access. It also copies SynthSeg, SynthStrip and Greedy
-out of their images (see [External assets](#external-assets)).
+The base build downloads ANTs, FSL packages, Node.js and Python wheels, so
+run it on a machine with internet access. It also copies SynthSeg, SynthStrip
+and Greedy out of their images (see [External assets](#external-assets)), and
+assembles Neurodesk's port of Synb0-DisCo with its model files (see
+[The Synb0-DisCo port](#the-synb0-disco-port)).
 
 ```bash
-container/build.sh base     # tools and Python environments
+container/build.sh base     # tools, Python environments and the Synb0-DisCo port
 container/build.sh thin     # VoxNorm's code; about 10 minutes
 container/build.sh priors   # the priors image
 ```
@@ -153,27 +150,18 @@ apptainer exec --cleanenv container/VoxNorm.sif \
     /opt/venvs/pipeline/bin/python /opt/VoxNorm/src/normative/n03_qc_figures_selftest.py
 ```
 
-### Sessions on the SynB0-DISCO route
-
-The SynB0-DISCO route of step 0 (subjects with no reverse phase-encoded DWI)
-is not in the container. It needs its own ~11 GB image and a per-user
-FreeSurfer license, and one container cannot run another without privileges.
-Run step 0 on a [native install](#route-2-native-install) for those
-subjects, or supply a reverse-encoded scan, which uses the containerized
-`topup` route.
-
 ## Route 2: native install
 
 A native install runs the same scripts, from `bin/`, with the tools on your
 host. Each container subcommand runs one script; see the table in
-[Define the `voxnorm` command](#define-the-voxnorm-command). Use this route
-for sessions on the SynB0-DISCO route of step 0.
+[Define the `voxnorm` command](#define-the-voxnorm-command).
 
 ### Command-line tools
 
 Put the tools on `PATH`: ANTs, FSL, SynthStrip, `bc`, `flock` and
 `apptainer` (stage a01 runs SynthSeg, and stages a01 to a03 run Greedy, from
-their images). [Dependencies](reference/dependencies.md) lists everything
+their images). The `synb0` route of step 0 also needs Node.js 24 (`node`) and
+[the Synb0-DisCo port](#the-synb0-disco-port). [Dependencies](reference/dependencies.md) lists everything
 VoxNorm calls, with the reference versions.
 
 ### Python environment
@@ -228,16 +216,33 @@ that needs it. Default locations are relative to the repository root.
 | ITK-SNAP 4.4.0 image with Greedy (370 MB) | step 1 on the host (a01 to a03), the intermediate-template build; building the container | {envvar}`NM_GREEDY_SIMG` | `external/itksnap_4.4.0_20260117.simg` |
 | UK Biobank ComBat priors, `prior_<marker>_c<N>.json` | step 3 | {envvar}`NM_COMBAT_PRIORS_DIR` | `data/priors/synthseg_mincprep/combat_priors/` |
 | pretrained normative models, one nmzarr store (format 0.3, ~0.75 GB per marker) | step 4 | {envvar}`NM_NM_PRIORS_DIR` | `data/priors/synthseg_mincprep/models_v03.zarr/` |
-| SynB0-DISCO image v3.1 (~11 GB) | step 0, subjects without a reverse-encoded DWI | {envvar}`NM_SYNB0_SIF` | `external/synb0-disco_v3.1.sif` |
-| FreeSurfer license (free registration) | step 0, same subjects | {envvar}`NM_FS_LICENSE` | `external/freesurfer_license.txt` |
+| Synb0-DisCo port and model files (~510 MB) | step 0 on the host, subjects without a reverse-encoded DWI; building the container | {envvar}`NM_SYNB0_DIR` | `container/_synb0/` |
+
+### The Synb0-DisCo port
+
+Without a reverse phase-encoded scan, step 0 runs Neurodesk's port of
+Synb0-DisCo (`@neurodesk/sdc`, from
+[neurodesk/webapps](https://github.com/neurodesk/webapps)) under Node.js. The
+container includes it at `/opt/synb0`. For a native install or a container
+build, `container/build.sh synb0` assembles it in `container/_synb0/`:
+
+- `sdc/`: the port, deployed from a neurodesk/webapps checkout at the commit
+  `container/build.sh` pins;
+- `models/`: the five ONNX folds of Synb0-DisCo v3.1 and three MNI ICBM 2009c
+  images, downloaded from Neurodesk's Hugging Face dataset and checked against
+  their SHA-256, with their licence notices.
 
 ```bash
-apptainer pull external/synb0-disco_v3.1.sif docker://leonyichencai/synb0-disco:v3.1
+git clone https://github.com/neurodesk/webapps.git ../webapps
+git -C ../webapps checkout 53068cbfe84f872f0618792602afd52c76cdf688
+(cd ../webapps && pnpm install && pnpm --filter @neurodesk/pepolar build:wasm)
+NM_WEBAPPS_DIR=../webapps container/build.sh synb0
 ```
 
-Register for a FreeSurfer license at
-<https://surfer.nmr.mgh.harvard.edu/registration.html> and save the text to
-the path above, or point `NM_FS_LICENSE` at an existing copy.
+The build needs `node` and `pnpm` on `PATH`, and the Rust toolchain that
+pepolar's `build:wasm` uses. Step 0 never downloads anything: it reads the
+model files from {envvar}`NM_SYNB0_DIR` and stops if one does not match its
+pinned SHA-256.
 
 The ComBat priors and normative models were fit on UK Biobank and are
 distributed separately from this repository. In the container they come from

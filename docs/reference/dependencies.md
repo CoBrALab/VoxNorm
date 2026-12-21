@@ -30,9 +30,9 @@ container natively, because one container cannot run another.
 | `ANTSUseDeformationFieldToGetAffineTransform` | a04 | |
 | `ConvertTransformFile` | a01, a02, a03, prep_it | Greedy affines to ITK `.mat`; identity affine (intermediate-template mode) |
 | `CreateJacobianDeterminantImage` | a04 | its log is a natural log |
-| `DenoiseImage` | a01, a02, a04, a05 | output differs slightly between ANTs versions (2.6.2 against 2.6.5: r = 0.999996) |
-| `ImageMath` | a01, a02, a04, a05 | |
-| `N4BiasFieldCorrection` | a01 | |
+| `DenoiseImage` | a01, a02, a04, a05; d02 on the `synb0` route | output differs slightly between ANTs versions (2.6.2 against 2.6.5: r = 0.999996) |
+| `ImageMath` | a01, a02, a04, a05; d02 on the `synb0` route | |
+| `N4BiasFieldCorrection` | a01; d02 on the `synb0` route | |
 | `ResampleImage` | a02, n02 | |
 | `ThresholdImage` | a02, a05 | |
 
@@ -40,7 +40,7 @@ container natively, because one container cannot run another.
 
 | tool | stages | notes |
 |---|---|---|
-| `fslreorient2std` | a01 | axis permutation only, no resampling |
+| `fslreorient2std` | a01; d02 on the `synb0` route | axis permutation only, no resampling |
 | `topup` | d02 | |
 | `bet` | d02, d03 | two deliberately different `-f` values |
 | `fslmaths` | d01, d02 | |
@@ -63,7 +63,7 @@ Stages a01, a02, a03 and the intermediate-template build (prep_it).
 
 ### SynthStrip 1.8
 
-`synthstrip`, stage a01. Has no version flag. In the container: the 1.8
+`synthstrip`, stage a01, and d02 on the `synb0` route. Has no version flag. In the container: the 1.8
 image's script and `--no-csf` model, in the segmentation venv.
 
 ### SynthSeg (FreeSurfer 8.2.0)
@@ -75,6 +75,16 @@ Stage a01.
 | host | the apptainer image {envvar}`NM_SYNTHSEG_SIMG` (neurodesk `synthseg_8.2.0_20261016`), run with `apptainer` | host only |
 | container | `mri_synthseg`: the image's own script and the two models a01 uses, in the segmentation venv (Python 3.10, the image's package versions) | container only |
 
+### Synb0-DisCo (Neurodesk port)
+
+Stage d02, on the `synb0` route only. Both are optional for preflight;
+`voxnorm dwi` checks them before it starts a session on that route.
+
+| what | version | variable | notes |
+|---|---|---|---|
+| `node` | 24.15.0 | | runs `src/dwi/d02_estimate_fieldmap.mjs` |
+| the port and its model files | `@neurodesk/sdc` 0.8.20261220 (neurodesk/webapps `53068cbfe`) | {envvar}`NM_SYNB0_DIR` | `sdc/` and `models/`, assembled by `container/build.sh synb0`; `/opt/synb0` in the container |
+
 ### System
 
 | tool | version | stages | notes |
@@ -82,7 +92,7 @@ Stage a01.
 | `bc` | 1.07.1 | a04, a05 | `nm_denoise`'s scale factor |
 | `flock` | util-linux | prep_it | stops two template builds into one directory from racing |
 | `uv` | 0.8+ | build time | creates the Python environments |
-| `apptainer` | 1.5.3 | a01, a02, a03, d02, prep_it | host only: SynthSeg, Greedy, and the SynB0 route |
+| `apptainer` | 1.5.3 | a01, a02, a03, prep_it | host only: SynthSeg and Greedy |
 
 ## Python environments
 
@@ -123,7 +133,7 @@ table lists the packages VoxNorm imports. Build them as described in
 | Greedy image (ITK-SNAP 4.4.0) | a01, a02, a03, prep_it (host) | no |
 | ComBat priors | c01 | no |
 | pretrained normative models | n01 | no |
-| SynB0-DISCO image, FreeSurfer license | d02 | no |
+| Synb0-DisCo port and model files | d02 | no (`container/build.sh synb0`) |
 
 ## Deliberately not used
 
@@ -131,7 +141,7 @@ table lists the packages VoxNorm imports. Build them as described in
 |---|---|
 | MRtrix3 | an odd slice count is padded with `fslroi` |
 | c3d | nothing needs it |
-| FreeSurfer (the suite) | only SynthStrip and SynthSeg; a license only for SynB0 |
+| FreeSurfer (the suite) | only SynthStrip and SynthSeg, which need no license |
 | `dcm2niix` | inputs are NIfTI, never DICOM |
 | `applytopup` | `eddy` applies the field itself |
 
@@ -144,7 +154,11 @@ versions](../explanation/environment-and-venvs.md#version-sensitivities).
   fetches SynthStrip's weights at build time, and copies SynthSeg's script
   and models from the SynthSeg image at build time; neither is in the
   repository.
-- **SynB0-DISCO** (MIT) is pulled as its own image; Schilling et al.,
-  *Magn Reson Imaging* 2019/2020.
+- **Synb0-DisCo** (MIT; Schilling et al., *Magn Reson Imaging* 2019;
+  *PLoS ONE* 2020) runs through Neurodesk's port, `@neurodesk/sdc`
+  (GPL-3.0-or-later, Apache-2.0 and BSD-3-Clause parts). The network's five
+  folds, converted to ONNX, are MIT. The three MNI ICBM 2009c images carry the
+  McConnell Brain Imaging Centre notice. Both notices are in the model folder
+  (`models/README.md`, `LICENSE-Synb0-DISCO`, `LICENSE-MNI-ICBM152`).
 - **FSL** carries a non-commercial clause that propagates to any image
   shipping it.

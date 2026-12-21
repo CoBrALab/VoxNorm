@@ -15,7 +15,7 @@ and 1 run once per scan session; steps 2 to 4 run once per cohort.
 
 | step | subcommand | what it does |
 |---|---|---|
-| 0 | `dwi` | Corrects the DWI for distortion (`topup` or SynB0-DISCO), motion and eddy currents, then fits DTI (FA, MD) and NODDI (ICVF, ISOVF, OD). Optional: skip it if you already have these maps. |
+| 0 | `dwi` | Corrects the DWI for distortion (`topup` or Synb0-DisCo), motion and eddy currents, then fits DTI (FA, MD) and NODDI (ICVF, ISOVF, OD). Optional: skip it if you already have these maps. |
 | 1 | `anat` | Preprocesses the T1 (SynthStrip, N4, denoising, SynthSeg tissue probabilities), registers T1 and FA to the UK Biobank template with Greedy, computes deformation-based morphometry (log-Jacobians), and resamples every map to the template's 2 mm grid. |
 | 2 | `build-matrices` | Stacks the template-space maps of all sessions into one subject × voxel matrix per marker. |
 | 3 | `combat` | Removes scanner and site effects with ComBat, using UK Biobank priors. Optional. |
@@ -75,9 +75,8 @@ Always pass `--cleanenv`. Without it, Apptainer passes your shell's
 environment into the container, and a host `PYTHONPATH` can hide the image's
 Python. Every subcommand takes `--help`.
 
-The SynB0-DISCO route of step 0, for sessions with no reverse phase-encoded
-DWI, runs only on the host. [Installation](docs/installation.md) covers it,
-and a native install without the container.
+[Installation](docs/installation.md) also covers a native install without the
+container.
 
 ## Documentation
 
