@@ -14,9 +14,9 @@ checks. Each stage's tool output goes to `logs/dwi/<stage>.log`, for example
 ```{describe} d01_prepare_dwi.sh <outdir> <dwi> <bval> <bvec> <pe_dir> <readout_time> <route> [<dwi_rev> <bval_rev> <bvec_rev> <pe_dir_rev> <readout_time_rev>]
 
 :Requires: nothing prior. `<route>` is `topup` or `synb0`; the five reverse-series arguments are required when and only when the route is `topup`. An empty `<bval_rev>` and `<bvec_rev>` mark a b0-only reverse scan (a fieldmap): its first volume is the reverse b0.
-:Tools: `fslroi`, `fslmerge`, `fslval`, `mnc2nii`
-:Writes: `dwi/dwi.bval`, `dwi.bvec` (links to the inputs), `dwi_pad.nii.gz` (even slice count), `dwi_rev.bval`, `dwi_rev.bvec` (topup route, unless b0-only), `dwi_rev_pad.nii.gz` (topup route), `shells.txt` (`<nominal_b> <n_directions>` per shell), `topup/b0_main.nii.gz`, `topup/b0_pair.nii.gz` (topup route), `topup/acqparams.txt` (two FSL-format rows), `topup/index.txt`
-:QC checks: `b0_present`
+:Tools: `fslroi`, `fslmerge`, `fslval`, `fslmaths`, `mnc2nii`, `antsApplyTransforms`, Python (`nm_imgstat.py griddiff`)
+:Writes: `dwi/dwi.bval`, `dwi.bvec` (links to the inputs), `dwi_pad.nii.gz` (even slice count), `dwi_rev.bval`, `dwi_rev.bvec` (topup route, unless b0-only), `dwi_rev_pad.nii.gz` (topup route), `shells.txt` (`<nominal_b> <n_directions>` per shell), `topup/b0_main.nii.gz`, `topup/b0_pair.nii.gz` (topup route), `topup/reverse_grid.tsv` (topup route: `resampled`, `offset_mm`, `rotated`), `topup/acqparams.txt` (two FSL-format rows), `topup/index.txt`
+:QC checks: `b0_present`, `reverse_grid`
 
 Reads the inputs where they are, detects shells from the b-values, extracts
 the first b0 of each series and builds everything `topup` and `eddy` need.
@@ -26,6 +26,19 @@ input. If neither
 series has a b0, writes a `WARN` row and exits 0 without writing anything
 past `dwi_pad.nii.gz`; the orchestrator then stops the run without marking
 d01 done.
+
+On the topup route, the reverse b0 must have the main series' dimensions and
+voxel size. When its affine differs from the main series' (by more than
+0.01 mm, or 1e-4 in an axis direction: MRtrix's tolerances), it is resampled
+onto the main series' grid through the two affines (cubic B-spline, negative
+values set to 0) before padding, as MRtrix's `dwifslpreproc`, sdcflows and
+QSIPrep do. Such a difference is an operator's move of the field of view
+between the scans (19 of 100 ADNI reverse-PE pairs, up to 7.5 mm). Stacked voxel
+for voxel, `topup` reads it as head motion, and turns the part along the phase
+encoding, where it estimates no motion, into a constant field offset
+([CoBrALab/VoxNormWeb#46](https://github.com/CoBrALab/VoxNormWeb/issues/46)).
+Reverse axes that turn against the main series' are resampled too, with a
+warning and a `WARN` row.
 ```
 
 ```{describe} d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>]

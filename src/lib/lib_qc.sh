@@ -394,6 +394,18 @@ nm_qc_checks_d01() {
     nm_qc_record d01 b0_present WARN "" ">=1 b0 volume" "${f}" \
       "no b0 volume in the main or reverse series -- topup/eddy have nothing to estimate a field from"
   fi
+  # topup route: how the reverse b0 reached the main series' grid (d01's reverse_grid.tsv).
+  local g="${o}/${NM_SUBDIR_TOPUP}/reverse_grid.tsv" resampled offset rotated
+  [[ -f "${g}" ]] || return 0
+  IFS=$'\t' read -r resampled offset rotated < <(sed -n 2p "${g}")
+  if [[ "${rotated}" == 1 ]]; then
+    nm_qc_record d01 reverse_grid WARN "${offset}" "" "${g}" \
+      "the reverse series' axes turn against the main series': its b0 was resampled, and the field may be less accurate"
+  elif [[ "${resampled}" == 1 ]]; then
+    nm_qc_record d01 reverse_grid PASS "${offset}" "" "${g}" "reverse b0 resampled onto the main series' grid (field of view moved)"
+  else
+    nm_qc_record d01 reverse_grid PASS "${offset}" "" "${g}" "reverse b0 on the main series' grid"
+  fi
 }
 
 nm_qc_checks_d04() {

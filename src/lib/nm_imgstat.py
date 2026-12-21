@@ -1,5 +1,5 @@
 """Image statistics for the shell stages and QC. One subcommand per
-primitive; prints one number.
+primitive; prints one number (griddiff: three).
 
   count <img>                         voxels with value > 0.5
   volume_cc <img>                     that count x voxel volume, in cc
@@ -10,6 +10,11 @@ primitive; prints one number.
                                       affine (fixed -> moving, as ANTs writes it)
   logdet <affine>                     natural log of that (the base of
                                       CreateJacobianDeterminantImage's log maps)
+  griddiff <a> <b>                    how far apart two images' voxel grids are:
+                                      the largest difference in the affines'
+                                      translations (mm), in their axes' direction
+                                      cosines, and in their voxel sizes (mm).
+                                      Fails if their dimensions differ
 
 Exits 1 with a message on stderr if a number cannot be produced.
 Usage: python -I nm_imgstat.py <subcommand> <args...>
@@ -82,6 +87,15 @@ def main(argv):
         if not d > 0:
             raise ValueError(f"determinant {d} is not positive")
         return repr(float(np.log(d)))
+    if cmd == "griddiff":
+        import nibabel as nib
+        a, b = nib.load(args[0]), nib.load(args[1])
+        if a.shape[:3] != b.shape[:3]:
+            raise ValueError(f"dimensions differ: {a.shape[:3]} vs {b.shape[:3]}")
+        sa, sb = (np.linalg.norm(x.affine[:3, :3], axis=0) for x in (a, b))
+        offset = np.abs(a.affine[:3, 3] - b.affine[:3, 3]).max()
+        direction = np.abs(a.affine[:3, :3] / sa - b.affine[:3, :3] / sb).max()
+        return f"{offset:.4f} {direction:.6f} {np.abs(sa - sb).max():.4f}"
     raise ValueError(f"unknown subcommand {cmd}")
 
 

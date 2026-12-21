@@ -26,7 +26,7 @@ container natively, because one container cannot run another.
 
 | tool | stages | notes |
 |---|---|---|
-| `antsApplyTransforms` | a01–a06, prep_it, n02 | |
+| `antsApplyTransforms` | d01, a01–a06, prep_it, n02 | d01: the reverse b0 onto the main series' grid, when their affines differ |
 | `ANTSUseDeformationFieldToGetAffineTransform` | a04 | |
 | `ConvertTransformFile` | a01, a02, a03, prep_it | Greedy affines to ITK `.mat`; identity affine (intermediate-template mode) |
 | `CreateJacobianDeterminantImage` | a04 | its log is a natural log |
@@ -43,7 +43,7 @@ container natively, because one container cannot run another.
 | `fslreorient2std` | a01 | axis permutation only, no resampling |
 | `topup` | d02 | |
 | `bet` | d02, d03 | two deliberately different `-f` values |
-| `fslmaths` | d02 | |
+| `fslmaths` | d01, d02 | |
 | `eddy_cpu` | d03 | |
 | `eddy_quad` | d03 | optional; its failure is tolerated |
 | `dtifit` | d04 | |
