@@ -108,7 +108,7 @@ nm_probe_node()     { node --version 2>/dev/null | sed 's/^v//'; }
 
 NM_DEPS=(
 # --- ANTs ------------------------------------------------------------------
-"antsApplyTransforms|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a03,a04,a05,a06,prep_it,n02|required|"
+"antsApplyTransforms|bin|ANTs|2.6.2|nm_probe_ants|d01,a01,a02,a03,a04,a05,a06,prep_it,n02|required|"
 "ANTSUseDeformationFieldToGetAffineTransform|bin|ANTs|2.6.2|nm_probe_ants|a04|required|"
 "ConvertTransformFile|bin|ANTs|2.6.2|nm_probe_ants|a01,a02,a03,prep_it|required|Greedy affines to ITK .mat; identity affine placeholder (intermediate-template branch)"
 "CreateJacobianDeterminantImage|bin|ANTs|2.6.2|nm_probe_ants|a04|required|log=1 is a natural log"
@@ -123,7 +123,7 @@ NM_DEPS=(
 "dtifit|bin|FSL|6.0.7.7|nm_probe_fsl|d04|required|"
 "eddy_cpu|bin|FSL|6.0.7.7|nm_probe_fsl|d03|required|"
 "eddy_quad|bin|FSL|6.0.7.7|nm_probe_fsl|d03|optional|writes qc/dwi/eddy.json; d03 tolerates its failure by design"
-"fslmaths|bin|FSL|6.0.7.7|nm_probe_fsl|d02|required|"
+"fslmaths|bin|FSL|6.0.7.7|nm_probe_fsl|d01,d02|required|"
 "fslmerge|bin|FSL|6.0.7.7|nm_probe_fsl|d01|required|"
 "fslreorient2std|bin|FSL|6.0.7.7|nm_probe_fsl|a01|required|also d02 on the synb0 route (checked by nm_0_dwi.sh); axis permutation only, no resampling"
 "fslroi|bin|FSL|6.0.7.7|nm_probe_fsl|d01,d03|required|also replaces MRtrix mrgrid pad"
@@ -147,7 +147,7 @@ NM_DEPS=(
 # --- System ----------------------------------------------------------------
 "flock|bin|system|-|-|prep_it|required|util-linux; guards nm_prep_intermediate_template.sh against two prep runs racing the same template"
 "bc|bin|system|1.07.1|nm_probe_bc|a04,a05|required|nm_denoise's scale factor"
-"python|bin|python|3.11/3.12|nm_probe_python|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
+"python|bin|python|3.11/3.12|nm_probe_python|d01,a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m02,m03,c01,n01,n03|required|resolved per-venv via NM_PYTHON / NM_NM_VENV; 3.11 for DWI/combat, 3.12 for nm (the PCNtoolkit fork needs >= 3.12)"
 "uv|bin|system|0.8.21|nm_probe_uv||optional|build-time only; needed to create the venvs"
 "apptainer|bin|system|1.5.3|nm_probe_apptainer|a01,a02,a03,prep_it|host|runs SynthSeg (a01) and Greedy (a01, a02, a03, prep_it). Build images with modules unloaded (see container/build.sh)"
 
@@ -159,8 +159,8 @@ NM_DEPS=(
 "dmri-amico|py|python|2.1.1|-|d05|required|AMICO; fit_ICVF was renamed fit_NDI upstream -- d05_fit_noddi.py handles both"
 "dipy|py|python|1.12.1|-|d05|required|pulled in by dmri-amico"
 "pcntoolkit|py|python|1.4.0 (gdevenyi/PCNToolkit@4219457)|-|n01|required|LOAD-BEARING PIN: the lab's fork, pinned by commit; never the PyPI release. CompositeBasisFunction (nonlinear tissue covariates) comes from it"
-"nibabel|py|python|5.4.2|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
-"numpy|py|python|2.5.3|-|a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n01,n02,n03|required|"
+"nibabel|py|python|5.4.2|-|d01,a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n02,n03|required|src/lib/nm_imgstat.py, nm_denoise, QC images, the matrices, the z-score volumes"
+"numpy|py|python|2.5.3|-|d01,a01,a02,a03,a04,a05,a06,prep_it,d02,d04,d05,m03,c01,n01,n02,n03|required|"
 "scipy|py|python|1.18.1|-|a03,a04,a06,d05,n01,n03|required|reads ITK .mat affines (scipy.io.loadmat); AMICO's fits; Shapiro W, densities and sampling bands of the QC figures (n03)"
 "pandas|py|python|3.0.6|-|c01,n01,n03|required|"
 "pyarrow|py|python|25.0.1|-|m03,c01,n01,n02,n03|required|reads and writes the parquet matrices (src/lib/nm_matrix.py)"

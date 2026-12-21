@@ -416,6 +416,26 @@ nm_qc_checks_d01() {
     nm_qc_record d01 b0_present WARN "" ">=1 b0 volume" "${f}" \
       "no b0 volume in the main or reverse series -- topup/eddy have nothing to estimate a field from"
   fi
+  # topup route: how the reverse b0 reached the main series' grid (d01's
+  # reverse_grid.tsv). d01 removes the file first, so its absence means this
+  # run wrote none (synb0 route, or no b0): a SKIP row, which supersedes any
+  # row an earlier topup run left in the append-only worklog.
+  local g="${o}/${NM_SUBDIR_TOPUP}/reverse_grid.tsv" resampled="" offset="" rotated=""
+  if [[ ! -f "${g}" ]]; then
+    nm_qc_record d01 reverse_grid SKIP "" "" "${g}" "no reverse b0 on this run (synb0 route, or no b0)"
+    return 0
+  fi
+  IFS=$'\t' read -r resampled offset rotated < <(sed -n 2p "${g}") || true
+  if [[ ! "${resampled}" =~ ^[01]$ || ! "${rotated}" =~ ^[01]$ ]] || ! nm_qc_finite "${offset}"; then
+    nm_qc_record d01 reverse_grid UNKNOWN "${offset}" "" "${g}" "reverse_grid.tsv is empty or malformed"
+  elif [[ "${rotated}" == 1 ]]; then
+    nm_qc_record d01 reverse_grid WARN "${offset}" "" "${g}" \
+      "the reverse series' axes turn against the main series': its b0 was resampled, and the field may be less accurate"
+  elif [[ "${resampled}" == 1 ]]; then
+    nm_qc_record d01 reverse_grid PASS "${offset}" "" "${g}" "reverse b0 resampled onto the main series' grid (field of view moved)"
+  else
+    nm_qc_record d01 reverse_grid PASS "${offset}" "" "${g}" "reverse b0 on the main series' grid"
+  fi
 }
 
 nm_qc_checks_d04() {

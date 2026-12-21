@@ -19,12 +19,15 @@
 #                                          padded image, or (already even) a link to
 #                                          a .nii.gz input / the .nii.gz copy of
 #                                          a .nii one
-#   dwi/dwi_rev.bval, dwi_rev.bvec, dwi_rev_pad.nii.gz
-#                                        - the same for the reverse series (topup route
-#                                          only; no .bval/.bvec for a b0-only one)
+#   dwi/dwi_rev.bval, dwi_rev.bvec  - links to the reverse series' gradient
+#                                          tables (topup route, unless b0-only)
 #   dwi/shells.txt                  - "<nominal_b> <n_directions>" per shell
 #   dwi/topup/b0_main.nii.gz        - first b0 of the main series
 #   dwi/topup/b0_pair.nii.gz        - main+reverse b0 pair (topup route only)
+#   dwi/topup/reverse_grid.tsv      - whether the reverse b0 was resampled onto
+#                                          the main series' grid, the affines'
+#                                          offset (mm) and whether they turn
+#                                          (topup route only; see below)
 #   dwi/topup/acqparams.txt         - 2 rows, FSL format
 #   dwi/topup/index.txt             - one row per main volume, all "1"
 #
@@ -133,9 +136,11 @@ pad_if_odd() {
 }
 
 pad_if_odd "${dwi_img}" "${dwidir}/dwi_pad.nii.gz"
-if [[ "${route}" == "topup" ]]; then
-  pad_if_odd "${dwi_rev_img}" "${dwidir}/dwi_rev_pad.nii.gz"
-fi
+# The reverse series is never padded whole: only its b0 is (see below).
+rm -f -- "${dwidir}/dwi_rev_pad.nii.gz"
+# Written again below only on the topup route. Removed first, before any early
+# exit, so nm_qc_checks_d01 never reads a record an earlier run left.
+rm -f -- "${topupdir}/reverse_grid.tsv"
 
 # --- Extract b0s -----------------------------------------------------------
 
@@ -149,20 +154,79 @@ fi
 echo "First b0 of the main series: volume ${b0_idx}"
 fslroi "${dwidir}/dwi_pad.nii.gz" "${topupdir}/b0_main.nii.gz" "${b0_idx}" 1
 
-if [[ "${route}" == "topup" && -z "${bval_rev}" ]]; then
-  echo "Reverse series is b0-only (no gradient table): volume 0 is its b0"
-  fslroi "${dwidir}/dwi_rev_pad.nii.gz" "${tmpdir}/b0_rev.nii.gz" 0 1
-  fslmerge -t "${topupdir}/b0_pair.nii.gz" "${topupdir}/b0_main.nii.gz" "${tmpdir}/b0_rev.nii.gz"
-elif [[ "${route}" == "topup" ]]; then
-  if ! b0_idx_rev=$(nm_dwi_first_b0 "${dwidir}/dwi_rev.bval" "${NM_DWI_B0_THRESHOLD}"); then
+# The reverse b0 on the main series' grid. topup works in voxels and fslmerge
+# keeps the first image's header, so the two b0s must share one grid. When the
+# operator moved the field of view between the two scans, the scanner records
+# it in the reverse image's affine. Stacked voxel for voxel, that move reads as
+# head motion, and topup, which estimates no motion along the phase encoding,
+# turns that part into a constant field offset. So, as MRtrix's dwifslpreproc,
+# sdcflows and QSIPrep do, the reverse b0 is resampled onto the main series'
+# grid through the two affines when they differ (MRtrix's tolerances, below),
+# with a cubic B-spline, before padding. Axes that turn against the main
+# series' get a warning: the phase encoding then no longer runs along one voxel
+# axis. Other dimensions or voxel sizes are refused.
+readonly GRID_OFFSET_TOL_MM=0.01     # largest translation difference taken as "same grid"
+readonly GRID_DIRECTION_TOL=1e-4     # largest direction-cosine difference
+readonly GRID_SPACING_TOL_MM=0.001   # largest voxel-size difference accepted at all
+
+# True when a > b, as floats.
+float_gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
+
+reverse_b0_on_main_grid() {
+  local idx_rev=$1 out=$2
+  local diff offset turn spacing offset_mm resampled=0 rotated=0
+  fslroi "${dwi_img}" "${tmpdir}/b0_main_raw.nii.gz" "${b0_idx}" 1
+  fslroi "${dwi_rev_img}" "${tmpdir}/b0_rev_raw.nii.gz" "${idx_rev}" 1
+  nm_activate_venv dwi
+  # griddiff prints three numbers: offset (mm), direction, spacing (mm).
+  if ! diff=$("${NM_PYTHON}" -I "${NM_LIB_DIR}/nm_imgstat.py" griddiff \
+    "${tmpdir}/b0_main_raw.nii.gz" "${tmpdir}/b0_rev_raw.nii.gz"); then
+    echo "Error: the reverse series' grid cannot be compared with the main series' (dimensions differ?)" >&2
+    exit 1
+  fi
+  IFS=' ' read -r offset turn spacing <<< "${diff}"
+  offset_mm=$(awk -v o="${offset}" 'BEGIN { printf "%.4f", o }')
+  if float_gt "${spacing}" "${GRID_SPACING_TOL_MM}"; then
+    echo "Error: the reverse series' voxel size differs from the main series' (by ${spacing} mm)" >&2
+    exit 1
+  fi
+  float_gt "${turn}" "${GRID_DIRECTION_TOL}" && rotated=1
+  if ((rotated)) || float_gt "${offset}" "${GRID_OFFSET_TOL_MM}"; then
+    resampled=1
+    echo "Reverse b0 resampled onto the main series' grid (affines ${offset_mm} mm apart)"
+    antsApplyTransforms -d 3 -n BSpline[3] -t identity -r "${tmpdir}/b0_main_raw.nii.gz" \
+      -i "${tmpdir}/b0_rev_raw.nii.gz" -o "${tmpdir}/b0_rev_grid.nii.gz"
+    # A B-spline overshoots at edges; a b0 is never negative (dwifslpreproc's mrcalc -max 0).
+    fslmaths "${tmpdir}/b0_rev_grid.nii.gz" -thr 0 "${tmpdir}/b0_rev_grid.nii.gz"
+  else
+    echo "Reverse b0 on the main series' grid: taken voxel for voxel"
+    cp "${tmpdir}/b0_rev_raw.nii.gz" "${tmpdir}/b0_rev_grid.nii.gz"
+  fi
+  if ((rotated)); then
+    nm_warn "WARNING: the reverse series' axes turn against the main series' -- its b0 was" \
+      "  resampled onto the main series' grid, so its phase encoding no longer runs" \
+      "  exactly along one voxel axis, and topup's field may be less accurate." \
+      "  (recorded as a WARN QC row by nm_qc_checks_d01, lib_qc.sh)"
+  fi
+  printf 'resampled\toffset_mm\trotated\n%s\t%s\t%s\n' "${resampled}" "${offset_mm}" "${rotated}" \
+    > "${topupdir}/reverse_grid.tsv"
+  pad_if_odd "${tmpdir}/b0_rev_grid.nii.gz" "${out}"
+}
+
+if [[ "${route}" == "topup" ]]; then
+  if [[ -z "${bval_rev}" ]]; then
+    echo "Reverse series is b0-only (no gradient table): volume 0 is its b0"
+    b0_idx_rev=0
+  elif ! b0_idx_rev=$(nm_dwi_first_b0 "${dwidir}/dwi_rev.bval" "${NM_DWI_B0_THRESHOLD}"); then
     nm_warn "WARNING: no b0 volume in the reverse series ($(nm_rel "${dwidir}/dwi_rev.bval")) -- topup" \
       "  needs one from each series to form its b0 pair. Nothing further can be done" \
       "  for this subject+timepoint without a b0 in the reverse acquisition." \
       "  (recorded as a WARN QC row by nm_qc_checks_d01, lib_qc.sh)"
     exit 0
+  else
+    echo "First b0 of the reverse series: volume ${b0_idx_rev}"
   fi
-  echo "First b0 of the reverse series: volume ${b0_idx_rev}"
-  fslroi "${dwidir}/dwi_rev_pad.nii.gz" "${tmpdir}/b0_rev.nii.gz" "${b0_idx_rev}" 1
+  reverse_b0_on_main_grid "${b0_idx_rev}" "${tmpdir}/b0_rev.nii.gz"
   fslmerge -t "${topupdir}/b0_pair.nii.gz" "${topupdir}/b0_main.nii.gz" "${tmpdir}/b0_rev.nii.gz"
 fi
 
