@@ -31,12 +31,13 @@ One session, 121 volumes, two shells.
 | d02 fieldmap | 41 s | 0.3 GB | 3.3 | 4.0 min | 7.6 GB | 2.1 |
 | d03 eddy | 34.5 min | 3.9 GB | 5.8 | 34.8 min | 3.9 GB | 5.8 |
 | d04 DTI | 13 s | 0.9 GB | 1.1 | 13 s | 0.9 GB | 1.1 |
-| d05 NODDI | 89 s | 2.2 GB | 1.0 | 79 s | 2.2 GB | 1.0 |
-| **total** | **37 min** | **3.9 GB** | | **41 min** | **7.6 GB** | |
+| d05 NODDI | 39 s | 2.7 GB | 2.4 | 37 s | 2.7 GB | 2.3 |
+| **total** | **36 min** | **3.9 GB** | | **40 min** | **7.6 GB** | |
 
-d05 runs AMICO on one thread whatever `--nthreads` is. On the `synb0` route,
-d02 also prepares the T1 (SynthStrip, N4, denoising) that step 1 reuses, so
-step 1's a01 is shorter after it.
+In d05, only AMICO's voxel fit uses the threads: it takes 9 s of the 39 s
+(62 s at one thread). The rest of the stage runs on one core. On the `synb0`
+route, d02 also prepares the T1 (SynthStrip, N4, denoising) that step 1
+reuses, so step 1's a01 is shorter after it.
 
 ## Step 1: anatomy
 

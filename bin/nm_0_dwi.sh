@@ -459,7 +459,7 @@ fi
 if nm_stage_pending "${outdir}" d05 "${_force}"; then
   nm_qc_stage_begin "${outdir}" d05
   echo "Step d5. Fit NODDI"
-  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d05_fit_noddi.sh" "${outdir}" "${_min_shell_dirs}" "${_noddi_shells}"
+  nm_run_stage "${outdir}" "${NM_SRC_DIR}/dwi/d05_fit_noddi.sh" "${outdir}" "${_min_shell_dirs}" "${_nthreads}" "${_noddi_shells}"
   nm_mark_stage_done "${outdir}" d05
   nm_qc_stage_end "${outdir}" d05 || true
 else
