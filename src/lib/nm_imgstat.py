@@ -1,5 +1,5 @@
 """Image statistics for the shell stages and QC. One subcommand per
-primitive; prints one number (griddiff: three).
+primitive; prints one number (griddiff: three, space-separated).
 
   count <img>                         voxels with value > 0.5
   volume_cc <img>                     that count x voxel volume, in cc
@@ -95,7 +95,8 @@ def main(argv):
         sa, sb = (np.linalg.norm(x.affine[:3, :3], axis=0) for x in (a, b))
         offset = np.abs(a.affine[:3, 3] - b.affine[:3, 3]).max()
         direction = np.abs(a.affine[:3, :3] / sa - b.affine[:3, :3] / sb).max()
-        return f"{offset:.4f} {direction:.6f} {np.abs(sa - sb).max():.4f}"
+        # Full precision: the caller compares these with tolerances.
+        return " ".join(repr(float(x)) for x in (offset, direction, np.abs(sa - sb).max()))
     raise ValueError(f"unknown subcommand {cmd}")
 
 

@@ -94,6 +94,7 @@ CHECKS = {
     "a04.jac_rel_sd": ("Registration", "Jacobian SD {max}"),
     "a05.reg_dice_ukb_template": ("Registration", "template Dice {min}"),
     "d01.b0_present": ("DWI prep", "b0 present"),
+    "d01.reverse_grid": ("DWI prep", "reverse b0 grid"),
     "d03.eddy_qc": ("DWI prep", "eddy QC ran"),
     "d03.eddy_mot_abs": ("DWI prep", "abs. motion {max} mm"),
     "d03.eddy_mot_rel": ("DWI prep", "rel. motion {max} mm"),

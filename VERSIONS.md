@@ -48,7 +48,7 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 
 | tool | version | needed by stages | notes |
 |---|---|---|---|
-| `antsApplyTransforms` | 2.6.2 | a01,a02,a03,a04,a05,a06,prep_it,n02 |  |
+| `antsApplyTransforms` | 2.6.2 | d01,a01,a02,a03,a04,a05,a06,prep_it,n02 |  |
 | `ANTSUseDeformationFieldToGetAffineTransform` | 2.6.2 | a04 |  |
 | `ConvertTransformFile` | 2.6.2 | a01,a02,a03,prep_it | Greedy affines to ITK .mat; identity affine placeholder (intermediate-template branch) |
 | `CreateJacobianDeterminantImage` | 2.6.2 | a04 | log=1 is a natural log |
@@ -66,7 +66,7 @@ export NM_MODULE_LIST_STR="mysite/ants mysite/fsl"
 | `dtifit` | 6.0.7.7 | d04 |  |
 | `eddy_cpu` | 6.0.7.7 | d03 |  |
 | `eddy_quad` _(optional)_ | 6.0.7.7 | d03 | writes qc/dwi/eddy.json; d03 tolerates its failure by design |
-| `fslmaths` | 6.0.7.7 | d02 |  |
+| `fslmaths` | 6.0.7.7 | d01,d02 |  |
 | `fslmerge` | 6.0.7.7 | d01 |  |
 | `fslreorient2std` | 6.0.7.7 | a01 | axis permutation only, no resampling |
 | `fslroi` | 6.0.7.7 | d01,d03 | also replaces MRtrix mrgrid pad |
