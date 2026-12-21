@@ -58,8 +58,22 @@ nm_require_outputs d03 \
   "${dwidir}/dwi.bvec" \
   "${topupdir}/acqparams.txt" \
   "${topupdir}/index.txt" \
-  "${topupdir}/topup_fieldcoef.nii.gz" \
   "${topupdir}/b0_all_topup_avg_brain_mask.nii.gz"
+
+# The susceptibility field, from whichever route d02 took (it leaves one):
+#   topup: topup's spline coefficients            --topup
+#   synb0: the field in Hz on the b0's grid       --field, identity --field_mat
+# Both are topup's model with acqparams.txt's readout time, so eddy treats
+# them alike.
+if [[ -f "${topupdir}/topup_fieldcoef.nii.gz" ]]; then
+  field_args=(--topup="${topupdir}/topup")
+elif [[ -f "${topupdir}/field_hz.nii.gz" ]]; then
+  printf '1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n' > "${tmpdir}/identity.mat"
+  field_args=(--field="${topupdir}/field_hz" --field_mat="${tmpdir}/identity.mat")
+else
+  echo "Error: d03 found no field from d02 (topup_fieldcoef.nii.gz or field_hz.nii.gz in $(nm_rel "${topupdir}"))" >&2
+  exit 1
+fi
 
 nm_msg "Running eddy (this is the long one)"
 eddy_cpu \
@@ -69,7 +83,7 @@ eddy_cpu \
   --index="${topupdir}/index.txt" \
   --bvecs="${dwidir}/dwi.bvec" \
   --bvals="${dwidir}/dwi.bval" \
-  --topup="${topupdir}/topup" \
+  "${field_args[@]}" \
   --out="${eddydir}/dwi" \
   --flm=quadratic \
   --resamp=jac \

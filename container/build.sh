@@ -4,6 +4,8 @@
 #   container/build.sh base     tools and Python environments (rarely)
 #   container/build.sh thin     the code layer (every code change; seconds)
 #   container/build.sh priors   nm_priors.sqfs, the priors image
+#   container/build.sh synb0    _synb0/, the Synb0-DisCo port and models (base and
+#                               host runs use it; see extract_synb0)
 #   container/build.sh all      base, then thin
 #
 # THE ASYMMETRY THAT MAKES THIS TRACTABLE
@@ -211,8 +213,116 @@ extract_greedy() {
   "${APPTAINER}" exec --bind "${out}" "${simg}" sh -c "cp \"\$(command -v greedy)\" '${out}/greedy'"
 }
 
+# Synb0-DisCo: Neurodesk's port (@neurodesk/sdc, neurodesk/webapps) and its
+# model files, in _synb0/:
+#   sdc/      a pnpm deploy of @neurodesk/sdc at SYNB0_WEBAPPS_COMMIT, with
+#             pepolar's single-threaded WebAssembly (gitignored upstream, so
+#             it is copied in) and without the parts Node never loads
+#   models/   the five ONNX folds and three MNI 2009c images the port pins,
+#             with their notices, checked against SHA256SUMS
+# d02 runs it with node (src/dwi/d02_synb0.mjs); on the host, NM_SYNB0_DIR
+# points here (bin/nm_config.sh's default).
+#
+# Needs NM_WEBAPPS_DIR: a neurodesk/webapps checkout at SYNB0_WEBAPPS_COMMIT
+# with `pnpm install` done and pepolar built
+# (`pnpm --filter @neurodesk/pepolar build:wasm`), plus node and pnpm on
+# PATH. The models are downloaded from SYNB0_MODELS_URL, or copied from
+# NM_SYNB0_MODELS_SRC, a folder that already holds them.
+SYNB0_WEBAPPS_COMMIT=53068cbfe84f872f0618792602afd52c76cdf688
+SYNB0_MODELS_URL=https://huggingface.co/datasets/neurodeskorg/webapps/resolve/0ab0b8bdf1ba425681911215fe7c5502ace4a081/sdc/synb0-disco/models
+extract_synb0() {
+  local out="${CONTAINER_DIR}/_synb0"
+  local source_line="webapps ${SYNB0_WEBAPPS_COMMIT}; models ${SYNB0_MODELS_URL}"
+  if [[ -f "${out}/sdc/src/synb0/pipeline.js" && -f "${out}/models/SHA256SUMS" \
+        && "$(sed -n '1p' "${out}/SOURCE" 2>/dev/null)" == "${source_line}" ]]; then
+    echo "Synb0-DisCo: using existing ${out}"
+    return 0
+  fi
+  local web="${NM_WEBAPPS_DIR:-}" t
+  if [[ -z "${web}" || ! -d "${web}/packages/sdc" ]]; then
+    echo "Error: set NM_WEBAPPS_DIR to a neurodesk/webapps checkout at ${SYNB0_WEBAPPS_COMMIT}" >&2
+    return 1
+  fi
+  if [[ "$(git -C "${web}" rev-parse HEAD 2>/dev/null)" != "${SYNB0_WEBAPPS_COMMIT}" ]]; then
+    echo "Error: ${web} is not at ${SYNB0_WEBAPPS_COMMIT}" >&2
+    return 1
+  fi
+  if ! git -C "${web}" diff --quiet HEAD -- ':(glob)packages/*/src/**' ':(glob)packages/*/package.json'; then
+    echo "Error: ${web} has changes in packages/*/src or a package.json" >&2
+    return 1
+  fi
+  local wasm="${web}/packages/pepolar/wasm/single"
+  if [[ ! -f "${wasm}/pepolar_wasm_bg.wasm" ]]; then
+    echo "Error: ${wasm} is missing: run pnpm --filter @neurodesk/pepolar build:wasm in ${web}" >&2
+    return 1
+  fi
+  for t in node pnpm sha256sum; do
+    command -v "${t}" >/dev/null || { echo "Error: ${t} not found on PATH" >&2; return 1; }
+  done
+
+  local new="${out}.new"
+  rm -rf "${new}"
+  mkdir -p "${new}/models"
+  echo "Synb0-DisCo: deploying @neurodesk/sdc from ${web}"
+  (cd "${web}" && pnpm --filter @neurodesk/sdc deploy --prod --legacy --offline "${new}/sdc") || return 1
+  local store="${new}/sdc/node_modules/.pnpm" pepolar
+  pepolar=$(find "${store}" -maxdepth 4 -type d -path '*/node_modules/@neurodesk/pepolar' | sed -n '1p')
+  [[ -n "${pepolar}" ]] || { echo "Error: the deploy has no @neurodesk/pepolar" >&2; return 1; }
+  mkdir -p "${pepolar}/wasm/single"
+  cp "${wasm}"/pepolar_wasm.js "${wasm}"/pepolar_wasm_bg.wasm "${wasm}"/package.json "${pepolar}/wasm/single/"
+  # Never loaded in Node: the browser runtime, ONNX Runtime's other
+  # platforms and GPU providers, and the user-interface and build packages
+  # @neurodesk/webapp-components depends on. 799 MB -> 136 MB.
+  (cd "${store}" && rm -rf onnxruntime-web@* esbuild@* @esbuild+* lightningcss* lucide-react@* \
+     tailwindcss@* @tailwindcss+* vite@* rollup@* @rollup+* tsx@* @niivue+* freebrowse@* \
+     @radix-ui+* react-router* @types+*)
+  local ort
+  for ort in "${store}"/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v6; do
+    rm -rf "${ort}/darwin" "${ort}/win32" "${ort}/linux/arm64" \
+      "${ort}"/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so
+  done
+  find "${new}/sdc" -xtype l -delete
+
+  local f
+  if [[ -n "${NM_SYNB0_MODELS_SRC:-}" ]]; then
+    echo "Synb0-DisCo: copying the model files from ${NM_SYNB0_MODELS_SRC}"
+    curl -fsSL -o "${new}/models/SHA256SUMS" "${SYNB0_MODELS_URL}/SHA256SUMS" || return 1
+    for f in $(awk '{print $2}' "${new}/models/SHA256SUMS"); do
+      if [[ -f "${NM_SYNB0_MODELS_SRC}/${f}" ]]; then
+        cp -L "${NM_SYNB0_MODELS_SRC}/${f}" "${new}/models/"
+      else
+        curl -fsSL -o "${new}/models/${f}" "${SYNB0_MODELS_URL}/${f}" || return 1
+      fi
+    done
+  else
+    echo "Synb0-DisCo: downloading the model files (~400 MB) from ${SYNB0_MODELS_URL}"
+    curl -fsSL -o "${new}/models/SHA256SUMS" "${SYNB0_MODELS_URL}/SHA256SUMS" || return 1
+    for f in $(awk '{print $2}' "${new}/models/SHA256SUMS"); do
+      curl -fsSL -o "${new}/models/${f}" "${SYNB0_MODELS_URL}/${f}" || return 1
+    done
+  fi
+  (cd "${new}/models" && sha256sum --quiet -c SHA256SUMS) || {
+    echo "Error: the model files do not match SHA256SUMS" >&2
+    return 1
+  }
+  {
+    echo "${source_line}"
+    echo "@neurodesk/sdc $(node -p "require('${new}/sdc/package.json').version")"
+  } > "${new}/SOURCE"
+  rm -rf "${out}"
+  mv "${new}" "${out}"
+  echo "Synb0-DisCo: $(du -sh "${out}" | cut -f1) in ${out}"
+}
+
+# The base copies _synb0 as one tar file: %files follows symlinks, and the
+# pnpm tree in sdc/node_modules resolves packages through them.
+pack_synb0() {
+  tar -C "${CONTAINER_DIR}/_synb0" -cf "${CONTAINER_DIR}/_synb0.tar" . \
+    && echo "Synb0-DisCo: packed ${CONTAINER_DIR}/_synb0.tar"
+}
+
 extract_all() {
-  extract_synthseg && extract_synthstrip && extract_greedy
+  extract_synthseg && extract_synthstrip && extract_greedy && extract_synb0 && pack_synb0
 }
 
 # --- Priors image ------------------------------------------------------------
@@ -253,13 +363,16 @@ case "${target}" in
   priors)
     build_priors
     ;;
+  synb0)
+    extract_synb0
+    ;;
   all)
     extract_all && build_with_fallbacks "${CONTAINER_DIR}/nm_base.sif" "${CONTAINER_DIR}/nm_base.def" \
       && stamp_version \
       && build_with_fallbacks "${CONTAINER_DIR}/VoxNorm.sif" "${CONTAINER_DIR}/VoxNorm.def"
     ;;
   *)
-    echo "Usage: $0 {base|thin|priors|all}" >&2
+    echo "Usage: $0 {base|thin|priors|synb0|all}" >&2
     exit 1
     ;;
 esac

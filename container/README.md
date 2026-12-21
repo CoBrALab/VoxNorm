@@ -14,7 +14,7 @@ Two Apptainer files that run VoxNorm with no other software installed:
 
 | layer | file | contains | rebuild when |
 |---|---|---|---|
-| base | `nm_base.def` | ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg, and two Python environments | a tool version or an `env/requirements_*.txt` file changes |
+| base | `nm_base.def` | ANTs, the FSL tools, Greedy, SynthStrip, SynthSeg, Node.js with Neurodesk's Synb0-DisCo port and its models, and two Python environments | a tool version or an `env/requirements_*.txt` file changes |
 | thin | `VoxNorm.def` | `bin/`, `src/`, `templates/` | the code changes |
 
 The base is built in two stages. The first stage downloads and installs. The
@@ -24,22 +24,26 @@ caches are not in the image.
 ## Build
 
 Run from the repository root. The base build downloads ANTs, the FSL
-packages and Python wheels, so it needs internet access.
+packages, Node.js and Python wheels, so it needs internet access.
 
 ```bash
-container/build.sh base     # tools and Python environments
+container/build.sh base     # tools, Python environments and the Synb0-DisCo port
 container/build.sh thin     # the code; no network, about 10 minutes
 container/build.sh priors   # the priors image
 ```
 
 Before it builds the base, `build.sh` copies three things out of the images
-the host runs them from, into gitignored folders:
+the host runs them from, and assembles a fourth, into gitignored folders:
 
 | folder | from | contents |
 |---|---|---|
 | `_synthseg/` | `NM_SYNTHSEG_SIMG` | `mri_synthseg`, its label table, and the two models stage a01 uses (`synthseg_2.0.h5`, `synthseg_qc_2.0.h5`) |
 | `_synthstrip/` | `NM_SYNTHSTRIP_SIMG` (default `external/synthstrip_1.8.sif`) | `mri_synthstrip` and its `--no-csf` model |
 | `_greedy/` | `NM_GREEDY_SIMG` | the `greedy` binary |
+| `_synb0/` | `NM_WEBAPPS_DIR`, a neurodesk/webapps checkout at the pinned commit; the model files from Neurodesk's Hugging Face dataset (or `NM_SYNB0_MODELS_SRC`) | `sdc/`, a `pnpm deploy` of `@neurodesk/sdc` without the parts Node never loads (136 MB); `models/`, the five ONNX folds and three MNI images with their notices, checked against `SHA256SUMS` (396 MB) |
+
+`build.sh synb0` assembles `_synb0/` alone; [Installation](../docs/installation.md#the-synb0-disco-port)
+gives the commands. A native install uses the same folder.
 
 `build.sh priors` reads `NM_COMBAT_PRIORS_DIR` and `NM_NM_PRIORS_DIR`
 (defaults under `data/priors/`).
@@ -100,8 +104,11 @@ Both layers have a `%test` section, and a failed test fails the build:
 
 - base: every tool in the dependency manifest's container rows is on `PATH`;
   every ANTs, FSL and Greedy binary finds its shared libraries; both Python
-  environments import their packages.
-- thin: `nm_preflight.sh --all`, which also checks every template file.
+  environments import their packages; `node` imports the Synb0-DisCo port and
+  ONNX Runtime.
+- thin: `nm_preflight.sh --all`, which also checks every template file, and
+  `d02_synb0.mjs --check`: every model file matches its pinned SHA-256 and
+  ONNX Runtime opens one fold.
 
 ## Differences from a host install
 
@@ -117,10 +124,3 @@ Compared with a host install on the same sessions:
   agree with each other;
 - steps 2 to 4: identical output.
 
-## SynB0-DISCO runs on the host only
-
-The SynB0-DISCO route of step 0 needs its own ~11 GB image and a per-user
-FreeSurfer license. `nm_0_dwi.sh` stops at the start of the run if a subject
-needs this route inside the container. Either run step 0 on the host for
-those subjects, or supply a reverse phase-encoded scan, which uses the
-containerized `topup` route. See `external/README_SYNB0.md`.

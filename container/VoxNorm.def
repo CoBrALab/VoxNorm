@@ -68,6 +68,8 @@ From: nm_base.sif
     export NM_ROOT=/opt/VoxNorm NM_ENV_MODE=container
     unset PERL5LIB PYTHONPATH
     /opt/VoxNorm/bin/nm_preflight.sh --all
+    # The Synb0-DisCo port and its pinned model files (d02, synb0 route).
+    node /opt/VoxNorm/src/dwi/d02_synb0.mjs --check
     /opt/venvs/pipeline/bin/python -I -c "import pcntoolkit, nibabel; print(\"pcntoolkit\", pcntoolkit.__version__)"
     # A broken numpy in a user site folder must not reach FSL'"'"'s Python.
     fake=$(mktemp -d); mkdir -p "${fake}/.local/lib/python3.11/site-packages/numpy"
@@ -106,7 +108,7 @@ PYTHONPATH) from leaking into the container and shadowing its
 own bundled tools. Always pass it.
 
 Subcommands:
-  dwi                         step 0: DWI reconstruction (topup route; SynB0 is host-only)
+  dwi                         step 0: DWI reconstruction (topup or Synb0-DisCo route)
   anat                        step 1: one subject+timepoint, T1 (+ FA) -> UKB-space maps
   build-matrices              step 2: manifest + tissue/microstructure matrices
   combat                      step 3 (optional): UKB ComBat harmonization
@@ -129,10 +131,9 @@ with --env.
 SynthSeg runs natively inside the image (same script, models and package
 versions as the FreeSurfer 8.2.0 image used for the UKB priors).
 
-The SynB0 distortion-correction route is NOT available in this container --
-it needs its own ~11 GB image and a per-user FreeSurfer license. Run
-nm_0 on the host for those subjects, or supply a reverse-PE scan and use
-the fully containerized topup route. See external/README_SYNB0.md.
+Without a reverse phase-encoding scan, step 0 estimates the susceptibility
+field with Synb0-DisCo: Neurodesk's port of it and its model files are inside
+the image, so the route needs no download and no FreeSurfer license.
 USAGE
             ;;
         *) echo "VoxNorm: unknown subcommand '${cmd}' (try: help)" >&2; exit 1 ;;

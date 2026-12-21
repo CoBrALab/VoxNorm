@@ -23,7 +23,7 @@ voxnorm dwi --id <ID> --timepoint <TP> --out <DIR> \
 
 Runs stages `d01` to `d05` in order, resumably. The distortion-correction
 route is `topup` when a reverse phase-encoded series is in use, otherwise
-SynB0-DISCO.
+`synb0` (Neurodesk's port of Synb0-DisCo).
 
 ```{program} nm_0_dwi.sh
 ```
@@ -55,14 +55,14 @@ A BIDS dataset. Every input below that is not passed explicitly is read from
 the main and reverse DWI series, their `.bval`/`.bvec`/`.json`,
 `--pe-dir`/`--pe-dir-rev` from `PhaseEncodingDirection` (required),
 `--readout-time`/`--readout-time-rev` from `TotalReadoutTime` (default and a
-warning when absent) and, on the SynB0 route, `--t1` from `anat/*_T1w`. An
+warning when absent) and, on the `synb0` route, `--t1` from `anat/*_T1w`. An
 explicit flag always wins. What was resolved is printed and appended to
 `logs/bids_resolution.tsv`, and `<DIR>/dataset_description.json` is written
 once to mark `--out` as a BIDS derivatives dataset.
 ```
 
 ```{option} --no-rev
-Ignore the reverse series the dataset provides and take the SynB0 route.
+Ignore the reverse series the dataset provides and take the `synb0` route.
 In flag mode it is redundant (omit `--dwi-rev`) and an error together with
 `--dwi-rev`.
 ```
@@ -117,8 +117,10 @@ disagrees with `--pe-dir`/`--pe-dir-rev`.
 ```
 
 ```{option} --t1 <path>
-A T1-weighted image, `.nii` or `.nii.gz`. Mandatory on the SynB0
-route; ignored on the `topup` route.
+A T1-weighted image, `.nii` or `.nii.gz`. Mandatory on the `synb0`
+route; ignored on the `topup` route. Step 0 prepares it as step 1 does
+(`anat/t1/`, `t1_prepare.sh`), and step 1 reuses those files when it gets the
+same T1.
 ```
 
 ## Acquisition parameters
@@ -179,8 +181,8 @@ Print usage and exit.
 - **Validation, in order:** `--id`/`--timepoint`/`--out`; in BIDS mode,
   resolving the dataset; the remaining mandatory flags; `--pe-dir` label,
   readout time > 0, every given file exists; then a preflight of stages
-  `d01`–`d05` (and the SynB0 image and FreeSurfer license when that route is
-  taken). Any failure exits 1 before work starts. After BIDS resolution a run
+  `d01`–`d05` (and `node` and the port's folder, {envvar}`NM_SYNB0_DIR`,
+  when the `synb0` route is taken). Any failure exits 1 before work starts. After BIDS resolution a run
   is indistinguishable from a flag-mode run with the same values.
 - **Inputs are never copied:** they are read where they are, and `dwi/dwi.bval`/`.bvec` (and
   `dwi_pad.nii.gz` when no padding is needed) are links to them. Every input
@@ -193,9 +195,6 @@ Print usage and exit.
   directions skips NODDI. Each is a
   `WARN` row in `qc/dwi/checks.tsv`. (The no-b0 case is the clean stop
   under Exit status.)
-- **Container:** the SynB0 route is refused inside the VoxNorm container. Run
-  those sessions on a
-  [native install](../../installation.md#route-2-native-install).
 
 ## Worker flags
 
@@ -240,12 +239,10 @@ From a BIDS dataset; route, directions and readout time come from the data:
 voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results/ --nthreads 16
 ```
 
-The same session, forcing SynB0-DISCO although it has a reverse series. The
-SynB0 route needs a native install, so this example and the next SynB0 one
-call `bin/nm_0_dwi.sh`:
+The same session, forcing the `synb0` route although it has a reverse series:
 
 ```bash
-bin/nm_0_dwi.sh --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
+voxnorm dwi --bids bids/ --id 01 --timepoint 1 --out results_synb0/ --no-rev
 ```
 
 A session whose sidecars lack `PhaseEncodingDirection`, supplying it:
@@ -265,10 +262,10 @@ voxnorm dwi --id s01 --timepoint v1 --out results/ \
   --bvec-rev data/s01/dwi_rev.bvec --pe-dir-rev AP --nthreads 16
 ```
 
-Flag mode without one, through SynB0-DISCO (native install):
+Flag mode without one, through Synb0-DisCo:
 
 ```bash
-bin/nm_0_dwi.sh --id s02 --timepoint v1 --out results/ \
+voxnorm dwi --id s02 --timepoint v1 --out results/ \
   --dwi data/s02/dwi.nii.gz --bval data/s02/dwi.bval --bvec data/s02/dwi.bvec \
   --pe-dir AP --t1 data/s02/t1.nii.gz
 ```

@@ -11,16 +11,65 @@ the [step 0 reference](../reference/cli/nm_0_dwi.md).
 Real FSL `topup` is strictly preferred when a reverse phase-encoded scan is supplied. It measures
 the field rather than inferring it from anatomy.
 
-SynB0-DISCO (Schilling et al., 2019, MRM) is the fallback for data without a reverse scan. It takes the
-first b0 and the T1 and synthesizes what an undistorted b0 would look like. 
-That synthetic image then plays the role the reverse scan plays on the `topup`
-route. Both routes write the same `topup_fieldcoef` and `topup_movpar`
-outputs, so every later stage is identical between them.
+Synb0-DisCo (Schilling et al., 2019, 2020) is the fallback for data without a
+reverse scan. Its network takes the first b0 and the T1 and synthesizes what an
+undistorted b0 would look like. That synthetic image then plays the role the
+reverse scan plays on the `topup` route: the field is the one that maps the
+distorted b0 onto it.
+
+VoxNorm runs Neurodesk's port of Synb0-DisCo (`@neurodesk/sdc`), not the
+original container. The port runs the same network, the five folds of
+Synb0-DisCo v3.1 converted to ONNX, and replaces the tools around it:
+
+| step | Synb0-DisCo v3.1 | the port, as VoxNorm runs it |
+|---|---|---|
+| T1 bias correction | FreeSurfer `mri_nu_correct` | none: the T1 is already N4-corrected and denoised |
+| T1 brain mask | `bet` | MindGrab |
+| b0 to T1 | `epi_reg` (boundary-based) | Greedy rigid, normalized mutual information |
+| T1 to MNI 2009c | ANTs affine | Greedy affine, normalized mutual information |
+| network | 5 folds in PyTorch, mean | the same 5 folds in ONNX Runtime, mean |
+| field | `topup` against the synthetic b0 | B-spline PE-polar, `topup`'s model, against the synthetic b0 |
+
+The T1 the port gets is the one step 1 segments: `t1_prepare.sh` reorients it,
+masks it with SynthStrip (no CSF), corrects it with N4 inside that mask and
+denoises it. Step 0 and step 1 share these files, so the work is done once.
+The port's own brain mask comes from MindGrab, not from SynthStrip: the
+SynthStrip mask leaves out the CSF, and the template brain the T1 is
+registered to includes it.
+
+The two routes leave different files for `eddy`. The `topup` route leaves
+`topup`'s spline coefficients (`eddy --topup`). The `synb0` route leaves the
+field in Hz on the b0's grid (`eddy --field`). Both fields use `topup`'s model
+and the readout time of `acqparams.txt`, so every stage after `d02` runs the
+same way on both routes.
+
+A synthetic field is an estimate, and it is weaker than a measured one. To
+measure the gap, 12 sessions that have a reverse scan were also run without
+it, with the port and with the original Synb0-DisCo v3.1 container. Against
+the `topup` field of the same session, inside the brain:
+
+| | the port | Synb0-DisCo v3.1 |
+|---|---|---|
+| correlation, median (range) | 0.93 (0.91–0.96) | 0.91 (0.78–0.94) |
+| slope, median | 0.72 | 0.77 |
+| median absolute difference | 4.5 Hz | 5.3 Hz |
+
+Both fields have the right shape but about a quarter less amplitude than the
+measured field, so some distortion remains. The port's field correlates
+better with `topup` in 9 of the 12 sessions. After registration to the UK
+Biobank template, the maps of both versions agree with those of the `topup`
+route to about the same degree (FA r 0.98, MD r 0.94, median of 12); the port
+is closer for MD in 11 of the 12 sessions. The port's registration check (Dice
+of the T1 brain and the template brain after the MNI registration) was 0.89
+to 0.90 on all 12 sessions.
+
+Without FreeSurfer, the route needs no license. The port and its model files
+are inside the VoxNorm container, so the route needs no download either.
 
 ## Phase-encoding direction is mandatory
 
 The direction must come from an explicit source, and is never inferred. A
-wrong direction does not cancel out anywhere: on the SynB0 route the sign of the first `acqparams.txt` row
+wrong direction does not cancel out anywhere: on the `synb0` route the sign of the first `acqparams.txt` row
 decides which way the data is unwarped, and on the `topup` route the relative
 polarity of the two rows is the entire basis on which distortion is separated
 from anatomy. Get it wrong and the output is confidently, silently wrong.
@@ -59,6 +108,13 @@ BIDS mode does not need this assumption: the table maps a
 orientation. For reoriented data, use BIDS mode, or check the label against
 the sidecar.
 
+On the `synb0` route, the port and `eddy` read the direction on different
+axes. `eddy` reads the `acqparams.txt` vector along FSL's axes, which count x
+from the other end when the image's affine has a positive determinant. The
+port reads its direction along the voxel axes. `d02_synb0.mjs` converts the
+vector to the voxel axes before it calls the port, so `eddy` applies the field
+the way the port estimated it.
+
 ## Readout time has a safe default
 
 The readout time exists only to rescale `topup`'s displacement field into Hz,
@@ -76,9 +132,9 @@ protocol at opposite polarity, so a ratio of 1 is expected and safe, and the
 flag only earns an override on a genuinely asymmetric acquisition.
 
 :::{note}
-The one case where the true value matters is exporting
-`topup_fieldcoef.nii.gz` to other software as an Hz fieldmap. VoxNorm only
-ever feeds it to `eddy`. If you care about the fieldmap, pass the real numbers. The
+The one case where the true value matters is exporting the field
+(`topup_fieldcoef.nii.gz`, or `field_hz.nii.gz` on the `synb0` route) to other
+software as an Hz fieldmap. VoxNorm only ever feeds it to `eddy`. If you care about the fieldmap, pass the real numbers. The
 sidecar field is `TotalReadoutTime` in seconds. Where absent, it is
 `EffectiveEchoSpacing × (ReconMatrixPE − 1)`.
 :::

@@ -360,6 +360,23 @@ nm_qc_checks_a05() {
   done
 }
 
+# Synb0-DisCo's registration check, and its QC image (synb0 route only; the
+# topup route writes no synb0.json).
+nm_qc_checks_d02() {
+  local o=$1
+  local j="${o}/${NM_SUBDIR_TOPUP}/synb0.json"
+  local png="${o}/${NM_SUBDIR_QC_DWI}/field.png"
+  [[ -f "${j}" ]] || return 0
+  nm_qc__num d02 synb0_registration_dice "$(nm_qc_json_num "${j}" registration_dice)" \
+    "${NM_QC_SYNB0_DICE_MIN}" 1.0 "${j}" \
+    "T1 brain vs the template's brain on the network's grid; when low, check qc/dwi/field.png"
+  if [[ -f "${png}" ]]; then
+    nm_qc_record d02 field_qc_image PASS "" "" "${png}" ""
+  else
+    nm_qc_record d02 field_qc_image WARN "" "" "${png}" "the field QC image did not render"
+  fi
+}
+
 # The free win: eddy_quad already computes these on every DWI run and nothing
 # had ever read them. SKIP when absent -- d03 tolerates eddy_quad failing.
 nm_qc_checks_d03() {

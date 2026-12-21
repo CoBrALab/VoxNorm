@@ -51,6 +51,9 @@ docs/_build/
 container/_synthseg/
 container/_synthstrip/
 container/_greedy/
+container/_synb0/
+container/_synb0.new/
+container/_synb0.tar
 container/_nm_version
 container/*.sandbox/
 *.sqfs

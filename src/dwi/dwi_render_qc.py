@@ -14,7 +14,13 @@ Usage:
   dwi_render_qc.py --out <png> --mask <mask.nii.gz> [--title <text>] \\
                  <MARKER>=<map.nii.gz> [<MARKER>=<map.nii.gz> ...]
 
-MARKER is one of the keys of qc_montage.DISPLAY (FA, MD, ICVF, ISOVF, OD).
+MARKER is one of the keys of qc_montage.DISPLAY (FA, MD, ICVF, ISOVF, OD),
+or one of the susceptibility-field rows d02 draws on the synb0 route:
+
+  B0, B0_CORRECTED, SYNB0  b0 images, on one grey range shared by all three
+                           (0 to the 99th percentile of the first, in the mask)
+  FIELD                    the field in Hz, on a symmetric range (the 99th
+                           percentile of |field| in the mask), blue to red
 """
 
 import argparse
@@ -24,6 +30,25 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import numpy as np  # noqa: E402
 from qc_montage import DISPLAY, Montage, Slicer, aspect, load_ras  # noqa: E402
+
+
+# The field rows: (row label, colour-bar label, colour map). Their ranges
+# come from the images.
+FIELD_ROWS = {
+    "B0": ("b0", "b0", "gray"),
+    "B0_CORRECTED": ("b0 corr.", "b0, corrected", "gray"),
+    "SYNB0": ("synth. b0", "synthetic b0", "gray"),
+    "FIELD": ("field", "field (Hz)", "RdBu_r"),
+}
+
+
+def field_display(marker, vol, mask, b0_range):
+    """(vmin, vmax, cmap, label) for a FIELD_ROWS image."""
+    _, label, cmap = FIELD_ROWS[marker]
+    if marker == "FIELD":
+        top = float(np.percentile(np.abs(vol[mask]), 99)) or 1.0
+        return -top, top, cmap, label
+    return b0_range[0], b0_range[1], cmap, label
 
 
 def main():
@@ -37,8 +62,8 @@ def main():
     rows = []
     for item in args.maps:
         marker, _, path = item.partition("=")
-        if marker not in DISPLAY or not path:
-            sys.exit(f"Error: expected MARKER=PATH with MARKER in {sorted(DISPLAY)}, got '{item}'")
+        if (marker not in DISPLAY and marker not in FIELD_ROWS) or not path:
+            sys.exit(f"Error: expected MARKER=PATH with MARKER in {sorted(DISPLAY) + sorted(FIELD_ROWS)}, got '{item}'")
         rows.append((marker, path))
 
     mask, zooms = load_ras(args.mask)
@@ -48,22 +73,30 @@ def main():
     slicer = Slicer(mask)
 
     m = Montage(len(rows), args.title)
+    b0_range = None
     for r, (marker, path) in enumerate(rows):
-        vmin, vmax, scale, label = DISPLAY[marker]
         vol, _ = load_ras(path)
         if vol.shape != mask.shape:
             sys.exit(f"Error: {path} has shape {vol.shape}, mask has {mask.shape}")
-        vol = np.nan_to_num(vol * scale)
+        cmap = "gray"
+        if marker in FIELD_ROWS:
+            vol = np.nan_to_num(vol)
+            if marker != "FIELD" and b0_range is None:
+                b0_range = (0.0, float(np.percentile(vol[mask], 99)) or 1.0)
+            vmin, vmax, cmap, label = field_display(marker, vol, mask, b0_range)
+        else:
+            vmin, vmax, scale, label = DISPLAY[marker]
+            vol = np.nan_to_num(vol * scale)
 
         im = None
         for c, (plane, orient) in enumerate(slicer.panels(vol)):
             ax = m.axes[r, c]
-            im = ax.imshow(plane, cmap="gray", vmin=vmin, vmax=vmax, origin="lower",
+            im = ax.imshow(plane, cmap=cmap, vmin=vmin, vmax=vmax, origin="lower",
                            aspect=aspect(orient, zooms), interpolation="nearest")
             ax.set_axis_off()
             if r == 0:
                 ax.set_title(orient, color="white", fontsize=8)
-        m.row_label(r, marker)
+        m.row_label(r, FIELD_ROWS[marker][0] if marker in FIELD_ROWS else marker)
         m.colorbar(r, im, label)
 
     m.save(args.out)

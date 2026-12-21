@@ -17,7 +17,7 @@ Stage tokens for the preflight are `a01`, `a02`, `a03`, `a04`, `a05`, `a06`.
 
 :Requires: nothing prior
 :Tools: `fslreorient2std`, `synthstrip`, `N4BiasFieldCorrection`, `DenoiseImage`, `ImageMath`, `greedy` (via {envvar}`NM_GREEDY_SIMG` on the host), `ConvertTransformFile`, `antsApplyTransforms`; SynthSeg (`mri_synthseg` from {envvar}`NM_SYNTHSEG_SIMG` on the host, native in the container); templates {envvar}`NM_MNI_T1`, {envvar}`NM_MNI_MASK`
-:Writes: `anat/t1/t1_reorient.nii.gz`, `t1_mask_nocsf.nii.gz` (SynthStrip `--no-csf` brain mask), `t1_n4.nii.gz`, `t1_n4_denoise.nii.gz` (the SynthSeg input), `t1_norm.nii.gz` (the preprocessed T1), `t1_norm_mni.nii.gz` and `t1_mask_mni.nii.gz` (MNI-space copies for QC); `anat/segmentation/synthseg_labels.nii.gz`, `synthseg_prob{GM,WM,CSF}.nii.gz`, `synthseg_volumes.csv`, `synthseg_qc.csv`; `anat/registration/t1_to_mni_0GenericAffine.mat`
+:Writes: `anat/t1/t1_reorient.nii.gz`, `t1_mask_nocsf.nii.gz` (SynthStrip `--no-csf` brain mask), `t1_n4.nii.gz`, `t1_n4_denoise.nii.gz` (the SynthSeg input), `t1_norm.nii.gz` (the preprocessed T1), `t1_norm_mni.nii.gz` and `t1_mask_mni.nii.gz` (MNI-space copies for QC), `t1_prepare.stamp`; `anat/segmentation/synthseg_labels.nii.gz`, `synthseg_prob{GM,WM,CSF}.nii.gz`, `synthseg_volumes.csv`, `synthseg_qc.csv`; `anat/registration/t1_to_mni_0GenericAffine.mat`
 :QC checks: `brain_volume_cc`, `synthseg_qc_min`, `mask_icv_ratio`
 
 In order:
@@ -27,6 +27,10 @@ In order:
 2. Brain mask with SynthStrip `--no-csf`.
 3. N4 bias-field correction inside the mask.
 4. Denoise with `DenoiseImage -n Rician`.
+
+   Steps 1 to 4 are `t1_prepare.sh`, which step 0 also runs on the `synb0`
+   route. When `anat/t1/t1_prepare.stamp` matches this T1 and the four steps'
+   settings, a01 reuses their files instead of running them again.
 5. SynthSeg on the N4-corrected, denoised T1, run as for the UKB priors:
    `--post --vol --qc`, no `--robust` or `--parc`. The posteriors are summed
    into GM, WM and CSF probabilities. CSF includes the ventricles. WM

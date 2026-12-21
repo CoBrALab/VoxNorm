@@ -3,7 +3,7 @@
 # the two routes the subject's data supports.
 #
 # Real topup is strictly preferred — it measures the field instead of inferring
-# it — so nm_0_dwi.sh only falls back to SynB0 when no reverse
+# it — so nm_0_dwi.sh only falls back to Synb0-DisCo when no reverse
 # acquisition exists.
 #
 # Usage: d02_estimate_fieldmap.sh <tp_root> <route> <nthreads> [<t1>]
@@ -12,9 +12,19 @@
 # .nii.gz. Requires d01_prepare_dwi.sh to have run against the same <tp_root>.
 #
 # Outputs (written into dwi/topup/, per src/lib/lib_paths.sh):
-#   topup_fieldcoef.nii.gz, topup_movpar.txt
-#   b0_all_topup.nii.gz, b0_all_topup_avg.nii.gz
-#   b0_all_topup_avg_brain.nii.gz, b0_all_topup_avg_brain_mask.nii.gz
+#   topup route:
+#     topup_fieldcoef.nii.gz, topup_movpar.txt   topup's field (eddy --topup)
+#     b0_all_topup.nii.gz                        the b0 pair, corrected
+#   synb0 route (Neurodesk's port of Synb0-DisCo, d02_synb0.mjs):
+#     field_hz.nii.gz        the field in Hz on the b0's grid (eddy --field)
+#     synb0_b0.nii.gz        the synthetic undistorted b0
+#     b0_all_topup.nii.gz    b0_main, corrected with the field
+#     synb0.json             registration check and provenance
+#     qc/dwi/field.png       b0 before and after, synthetic b0, field
+#     and, in anat/t1/, the T1 preparation it shares with a01 (t1_prepare.sh)
+#   both:
+#     b0_all_topup_avg.nii.gz
+#     b0_all_topup_avg_brain.nii.gz, b0_all_topup_avg_brain_mask.nii.gz
 
 set -uo pipefail
 set -eE -o functrace
@@ -55,37 +65,35 @@ case "${route}" in
       --iout="${topupdir}/b0_all_topup" \
       --nthr="${nthreads}" \
       --verbose
+    rm -f "${topupdir}/field_hz.nii.gz" "${topupdir}/synb0_b0.nii.gz" "${topupdir}/synb0.json"
     ;;
 
   synb0)
-    nm_msg "Estimating field with SynB0-DISCO (no reverse-encoded acquisition)"
+    nm_msg "Estimating field with Synb0-DisCo (Neurodesk port; no reverse-encoded acquisition)"
 
     if [[ -z "${t1}" ]]; then
       echo "Error: the synb0 route requires a T1 (pass --t1)" >&2
       exit 1
     fi
 
-    mkdir -p "${tmpdir}/INPUTS" "${tmpdir}/OUTPUTS"
+    # The T1 the port gets: N4-corrected and denoised, as a01 prepares it
+    # (the two share t1_prepare.sh, so a01 reuses these files). The port
+    # makes its own brain mask (MindGrab) and skips its own N4.
+    NM_NTHREADS="${nthreads}" bash "${NM_SRC_DIR}/anat/t1_prepare.sh" "${t1}" "${outdir}"
 
-    cp -f "${topupdir}/b0_main.nii.gz" "${tmpdir}/INPUTS/b0.nii.gz"
-    cp -f "${topupdir}/acqparams.txt" "${tmpdir}/INPUTS/acqparams.txt"
-    nm_dwi_to_nifti "${t1}" "${tmpdir}/INPUTS/T1.nii.gz" t1
+    # Row 1 of acqparams.txt is the main series: its phase-encoding vector
+    # and readout time, as eddy will read them.
+    IFS=" " read -r pe_x pe_y pe_z readout < <(head -n 1 "${topupdir}/acqparams.txt")
+    node "${NM_SRC_DIR}/dwi/d02_synb0.mjs" \
+      "${topupdir}/b0_main.nii.gz" "${NM_D_T1}/t1_n4_denoise.nii.gz" \
+      "${pe_x} ${pe_y} ${pe_z}" "${readout}" "${nthreads}" "${tmpdir}/synb0"
 
-    # The container writes topup's outputs into /OUTPUTS itself, using the
-    # same "topup" prefix the topup route above produces.
-    apptainer run -e \
-      -B "${tmpdir}/INPUTS/:/INPUTS/" \
-      -B "${tmpdir}/OUTPUTS/:/OUTPUTS/" \
-      -B "${NM_FS_LICENSE}:/extra/freesurfer/license.txt" \
-      "${NM_SYNB0_SIF}"
-
-    for f in topup_fieldcoef.nii.gz topup_movpar.txt b0_all_topup.nii.gz; do
-      if [[ ! -f "${tmpdir}/OUTPUTS/${f}" ]]; then
-        echo "Error: SynB0-DISCO did not produce $(nm_rel "${f}") — check the container log above" >&2
-        exit 1
-      fi
-      cp -f "${tmpdir}/OUTPUTS/${f}" "${topupdir}/${f}"
-    done
+    cp -f "${tmpdir}/synb0/field_hz.nii.gz" "${tmpdir}/synb0/synb0_b0.nii.gz" \
+      "${tmpdir}/synb0/synb0.json" "${topupdir}/"
+    cp -f "${tmpdir}/synb0/b0_corrected.nii.gz" "${topupdir}/b0_all_topup.nii.gz"
+    # A field from an earlier topup run must not reach eddy (d03 takes
+    # whichever field d02 left).
+    rm -f "${topupdir}/topup_fieldcoef.nii.gz" "${topupdir}/topup_movpar.txt"
     ;;
 
   *)
@@ -101,3 +109,12 @@ fslmaths "${topupdir}/b0_all_topup.nii.gz" -Tmean "${topupdir}/b0_all_topup_avg.
 echo "FSL BET: brain mask constraining eddy (-f ${NM_DWI_BET_F_TOPUP})"
 bet "${topupdir}/b0_all_topup_avg.nii.gz" "${topupdir}/b0_all_topup_avg_brain.nii.gz" \
   -m -f "${NM_DWI_BET_F_TOPUP}"
+
+# --- synb0 route: QC image (last: it activates the DWI venv) ---------------
+if [[ "${route}" == "synb0" ]]; then
+  nm_dwi_qc_montage "${outdir}" field --mask="${topupdir}/b0_all_topup_avg_brain_mask.nii.gz" \
+    B0="${topupdir}/b0_main.nii.gz" \
+    B0_CORRECTED="${topupdir}/b0_all_topup.nii.gz" \
+    SYNB0="${topupdir}/synb0_b0.nii.gz" \
+    FIELD="${topupdir}/field_hz.nii.gz"
+fi
